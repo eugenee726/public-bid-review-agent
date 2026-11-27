@@ -1,0 +1,5 @@
+﻿label,precision,recall,f1,support
+Day1WebAgent,1.0,1.0,1.0,6
+Day2RagAgent,1.0,1.0,1.0,8
+Day3GovAgent,1.0,1.0,1.0,4
+CLARIFY,1.0,1.0,1.0,2
