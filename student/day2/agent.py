@@ -18,7 +18,8 @@ from google.adk.models.llm_response import LlmResponse
 from student.common.adk_utils import user_query
 
 from student.day2.impl.rag import Day2Agent
-from student.common.writer import render_day2, render_enveloped
+from student.common.writer import render_day2, render_enveloped, compose_envelope
+from student.day2.notice_followup import resolve_notice, answer_from_notice, render_followup
 from student.common.schemas import Day2Plan
 from student.common.fs_utils import save_markdown
 
@@ -50,6 +51,18 @@ def before_model_callback(
     try:
         query = user_query(callback_context, llm_request)
         if query:
+            # 후속 질문("1번 공고 …", "이 공고 …") → 마지막 Day3 보고서의 공고로 해소
+            state = getattr(callback_context, "state", None)
+            notice = resolve_notice(query, state.get("day3_last_notices") if state is not None else None)
+            if notice:
+                res = answer_from_notice(query, notice)
+                if res is not None:
+                    md = render_followup(query, res)
+                    saved = save_markdown(query=query, route="day2", markdown=md)
+                    return LlmResponse(content=types.Content(
+                        parts=[types.Part(text=compose_envelope("day2", query, md, saved))], role="model"))
+                query = f"{notice.get('title', '')} {query}"   # 원문 캐시가 없으면 공고명을 붙여 RAG 검색
+
             payload = _handle(query)
 
             body_md = render_day2(query, payload)
@@ -75,8 +88,8 @@ def before_model_callback(
 day2_rag_agent = Agent(
     name="Day2RagAgent",
     model=MODEL,
-    description="로컬 인덱스를 활용한 RAG 요약/근거 제공",
-    instruction="사용자 질의와 관련된 문서를 인덱스에서 찾아 요약하고 근거를 함께 제시하라.",
+    description="보유 공고문(PDF 인덱스)과 직전 분석 보고서의 공고에 대한 세부 질문(자격·자부담·서류·평가기준·중복지원)에 원문 인용으로 답변",
+    instruction="공고문 원문을 근거로 답하고 인용을 함께 제시하라.",
     tools=[],
     before_model_callback=before_model_callback,
     # 답변 후 다음 질문은 다시 오케스트레이터가 라우팅하도록 (ADK 기본값은 넘겨받은 에이전트가 계속 응답)
