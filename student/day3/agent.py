@@ -32,7 +32,7 @@ MODEL = adk_model()
 
 # "슬랙으로 보내줘", "slack에 공유", "보고서 슬랙에 올려줘", "공유해줘 슬랙으로"
 SLACK_REQUEST = re.compile(r"(슬랙|slack).{0,15}(보내|전송|공유|올려)|(보내|전송|공유|올려).{0,15}(슬랙|slack)", re.I)
-REPORT_MARKER = "# 공고 분석 보고서"
+REPORT_MARKERS = ("# 공고 분석 보고서", "# 공고 참여 검토서")
 
 STATE_REPORT_MD = "day3_last_report_md"
 STATE_REPORT_PATH = "day3_last_report_path"
@@ -48,7 +48,8 @@ def _latest_report_file() -> Optional[Path]:
     """세션 state가 비었을 때(서버 재시작 등) 쓰는 대체 경로: 가장 최근 Day3 분석 보고서 파일."""
     files = sorted(PROCESSED_DIR.glob("*__day3__*.md"), reverse=True)
     for f in files[:20]:
-        if REPORT_MARKER in f.read_text(encoding="utf-8", errors="ignore")[:200]:
+        head = f.read_text(encoding="utf-8", errors="ignore")[:200]
+        if any(mk in head for mk in REPORT_MARKERS):
             return f
     return None
 
@@ -112,7 +113,7 @@ def before_model_callback(
 day3_gov_agent = Agent(
     name="Day3GovAgent",
     model=MODEL,
-    description="정부 지원사업·입찰 공고 탐색, 상위 공고의 자격·마감·지원규모 분석과 회사 적합도 판정 보고서, 보고서 Slack 공유",
+    description="나라장터 입찰·정부 지원사업 공고 탐색, 상위 공고의 자격·마감·규모를 회사 정보와 대조한 참여 판정(Go/No-Go) 검토서, 검토서 Slack 공유",
     instruction="질의로 공고를 찾아 상위 공고를 분석하고 보고서를 만든다. Slack 공유 요청이면 마지막 보고서를 전송한다.",
     tools=[],
     before_model_callback=before_model_callback,

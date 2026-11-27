@@ -88,8 +88,8 @@ def before_model_callback(
 day2_rag_agent = Agent(
     name="Day2RagAgent",
     model=MODEL,
-    description="보유 공고문(PDF 인덱스)과 직전 분석 보고서의 공고에 대한 세부 질문(자격·자부담·서류·평가기준·중복지원)에 원문 인용으로 답변",
-    instruction="공고문 원문을 근거로 답하고 인용을 함께 제시하라.",
+    description="직전 검토서 공고의 세부 조항(자격·배점·투입인력·서류·자부담) 질문과 사내 자료(수행 실적·인력·인증·과거 제안) 질문에 원문 인용으로 답변",
+    instruction="공고문 또는 사내 자료 원문을 근거로 답하고 인용을 함께 제시하라.",
     tools=[],
     before_model_callback=before_model_callback,
     # 답변 후 다음 질문은 다시 오케스트레이터가 라우팅하도록 (ADK 기본값은 넘겨받은 에이전트가 계속 응답)

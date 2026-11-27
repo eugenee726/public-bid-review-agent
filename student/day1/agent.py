@@ -186,7 +186,7 @@ def before_model_callback(
 day1_web_agent = Agent(
     name="Day1WebAgent",
     model=MODEL,
-    description="주관기관·부처의 최근 소식과 정책·예산 동향, 업계·시장 뉴스, 기업 개요·주가를 웹 검색으로 요약",
+    description="발주기관·부처의 최근 소식과 예산·발주 전망·정책 동향, 경쟁사 수주 소식, 업계·시장 뉴스, 기업 개요·주가를 웹 검색으로 요약",
     instruction=(
         "사용자 질의에 대해 웹 검색 결과와 (티커가 있으면) 주가 스냅샷, "
         "기업 개요 요약을 표준 마크다운으로 제공하라. 필요한 경우 출처 링크를 포함하라."
