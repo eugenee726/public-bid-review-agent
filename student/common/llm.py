@@ -89,24 +89,44 @@ def _log_usage(role: str, model: str, usage: Any, latency_s: float, extra: Optio
     return rec
 
 
-def _litellm_usage_callback(kwargs, completion_response, start_time, end_time):
-    """ADK(LiteLlm) 경유 호출(오케스트레이터 라우팅)의 토큰·지연 기록."""
+_ADK_T0: Dict[str, float] = {}
+
+
+def adk_mark_start(callback_context, llm_request, **kwargs):
+    """ADK before_model_callback: 오케스트레이터 LLM 호출 시작 시각 기록 (응답은 건드리지 않음)."""
+    _ADK_T0[f"{callback_context.invocation_id}:{callback_context.agent_name}"] = time.time()
+    return None
+
+
+def adk_log_usage(callback_context, llm_response, **kwargs):
+    """
+    ADK after_model_callback: 라우팅 호출의 토큰·지연·비용 기록.
+    (litellm.success_callback은 ADK의 비동기 호출에서 동작하지 않아 이 방식으로 대체)
+    """
     try:
-        model = str(kwargs.get("model", "")).replace("anthropic/", "")
-        usage = getattr(completion_response, "usage", None)
-        _log_usage("router", model, usage, (end_time - start_time).total_seconds())
+        u = getattr(llm_response, "usage_metadata", None)
+        if u is not None:
+            t0 = _ADK_T0.pop(f"{callback_context.invocation_id}:{callback_context.agent_name}", time.time())
+            cached = int(getattr(u, "cached_content_token_count", 0) or 0)
+            usage = {
+                "input_tokens": int(getattr(u, "prompt_token_count", 0) or 0) - cached,
+                "output_tokens": int(getattr(u, "candidates_token_count", 0) or 0)
+                                 + int(getattr(u, "thoughts_token_count", 0) or 0),
+                "cache_read_input_tokens": cached,
+            }
+            model = str(getattr(getattr(callback_context, "_invocation_context", None), "agent", None)
+                        and callback_context._invocation_context.agent.model.model or "").replace("anthropic/", "")
+            _log_usage("router", model or model_for("router"), usage, time.time() - t0,
+                       {"agent": callback_context.agent_name})
     except Exception:
         pass
+    return None
 
 
-def adk_model():
-    """ADK Agent에 넘길 LiteLlm 모델 객체 (오케스트레이터 = router 역할)."""
-    import litellm
+def adk_model(model: Optional[str] = None):
+    """ADK Agent에 넘길 LiteLlm 모델 객체 (기본: 오케스트레이터 = router 역할)."""
     from google.adk.models.lite_llm import LiteLlm
-
-    if _litellm_usage_callback not in litellm.success_callback:
-        litellm.success_callback.append(_litellm_usage_callback)
-    return LiteLlm(model=f"anthropic/{model_for('router')}")
+    return LiteLlm(model=f"anthropic/{model or model_for('router')}")
 
 
 @lru_cache(maxsize=1)

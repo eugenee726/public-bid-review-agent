@@ -12,7 +12,7 @@ from google.adk.agents.callback_context import CallbackContext
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
-from student.common.llm import adk_model
+from student.common.llm import adk_model, adk_mark_start, adk_log_usage
 
 # 기존 서브 에이전트
 from student.day1.agent import day1_web_agent
@@ -51,7 +51,9 @@ root_agent = Agent(
     model=MODEL,
     description=ORCHESTRATOR_DESC,
     instruction=ORCHESTRATOR_PROMPT,
-    before_model_callback=_small_talk_guard,
+    # 인사 규칙 응답 → (LLM 호출 시) 시작 시각 기록 / 응답 후 토큰·비용 기록
+    before_model_callback=[_small_talk_guard, adk_mark_start],
+    after_model_callback=adk_log_usage,
     sub_agents=[
         day3_gov_agent,
         day2_rag_agent,
