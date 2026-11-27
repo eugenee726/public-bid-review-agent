@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import os
 from dataclasses import dataclass, field
 from typing import List, Optional, Literal
 from pydantic import BaseModel, Field, HttpUrl
@@ -60,6 +61,9 @@ class Day3Plan:
     bizinfo_topk: int = 2
     web_topk: int = 2
     use_web_fallback: bool = True
+    # 상위 N건 상세 분석 (0이면 분석 생략 → 기존 표 출력). 비용 통제용
+    analyze_topk: int = field(default_factory=lambda: int(os.getenv("DAY3_DETAIL_TOPK", "3")))
+    profile: str = field(default_factory=lambda: os.getenv("COMPANY_PROFILE", "ai_startup"))
 
 # (선택) Day3 결과 아이템을 dataclass로 쓰고 싶다면
 @dataclass
@@ -79,7 +83,7 @@ class GovNoticeItem:
 class GovNoticeItemModel(BaseModel):
     url: HttpUrl
     title: str = ""
-    source: Literal["nipa","bizinfo","web",""] = ""
+    source: Literal["nipa","bizinfo","web","pps",""] = ""
     agency: str = ""
     announce_date: Optional[str] = ""
     close_date: Optional[str] = ""
@@ -88,6 +92,7 @@ class GovNoticeItemModel(BaseModel):
     attachments: List[HttpUrl] = []
     content_type: Literal["notice","guide","faq","other"] = "notice"
     score: float = 0.0
+    analysis: Optional[dict] = None   # Day3 상세 분석 결과 (student/day3/impl/analyze.py)
 
 class GovNoticesModel(BaseModel):
     type: Literal["gov_notices"] = "gov_notices"

@@ -7,8 +7,12 @@ Day3Agent: 정부사업 공고 에이전트(Agent-as-a-Tool)
 """
 
 from __future__ import annotations
-from typing import Dict, Any
+from typing import Dict, Any, List
+from concurrent.futures import ThreadPoolExecutor
 import os
+import re
+import time
+from datetime import date, datetime
 
 from student.common.schemas import Day3Plan
 
@@ -95,9 +99,73 @@ class Day3Agent:
         except Exception:
             ranked = norm  # 최소한 정규화된 순서 그대로라도
 
-        # 5) Payload 반환
+        # 5) 상위 N건 상세 분석 (나머지 건은 외부 호출 0회)
+        analyzed_meta = {}
+        if plan.analyze_topk > 0 and ranked:
+            ranked, analyzed_meta = _analyze_top(ranked, plan)
+
+        # 6) Payload 반환
         return {
             "type": "gov_notices",
             "query": query,
             "items": ranked,
+            "analysis_meta": analyzed_meta,
         }
+
+
+_GENERIC_TITLE = re.compile(r"^(기업마당|사업공고|지원사업 공고|공지사항|.*:\s*정보통신산업진흥원$)|>")
+
+
+def _analyze_top(ranked: List[Dict[str, Any]], plan: Day3Plan):
+    """상위 plan.analyze_topk건: 원문 확보 → 분석. 건별 실패가 전체를 막지 않도록 각각 try."""
+    from .analyze import analyze_notice, fetch_detail, load_profile
+
+    profile = load_profile(plan.profile)
+    top = ranked[: plan.analyze_topk]
+    t0 = time.time()
+
+    def work(item):
+        try:
+            detail = fetch_detail(item["url"])
+            return analyze_notice(detail, profile, title_hint=item.get("title", ""))
+        except Exception as e:  # 예상 못 한 오류도 해당 건만 실패 처리
+            return {"status": "error", "error": str(e)[:300], "fit": {"verdict": "확인 필요", "reasons": [],
+                    "notes": [f"분석 중 오류: {str(e)[:120]}"]}, "fields": {}, "source": {"url": item.get("url")}}
+
+    with ThreadPoolExecutor(max_workers=min(4, len(top))) as ex:
+        results = list(ex.map(work, top))
+
+    for item, res in zip(top, results):
+        item["analysis"] = res
+        if res.get("notice_title") and (not item.get("title") or _GENERIC_TITLE.search(item.get("title", ""))):
+            item["title"] = res["notice_title"]
+        if res.get("organization") and not item.get("agency"):
+            item["agency"] = res["organization"]
+        cd = (res.get("fields") or {}).get("close_date") or {}
+        if cd.get("value") and not cd.get("unverified"):   # 근거 검증을 통과한 마감일만 반영
+            item["close_date"] = cd["value"]
+
+    # 접수 중(마감 임박 순) → 마감일 미확인 → 마감 지난 공고 순으로 재정렬
+    # (검색 상위 3건이 모두 마감 공고였던 실제 사례 대응. 보고서의 '1번 공고' 번호도 이 순서를 따름)
+    def _order(it):
+        try:
+            d = (datetime.strptime(it.get("close_date") or "", "%Y-%m-%d").date() - date.today()).days
+        except ValueError:
+            return (1, 0)
+        return (0, d) if d >= 0 else (2, -d)
+
+    top_sorted = sorted(top, key=_order)
+    ranked = top_sorted + ranked[len(top):]
+    closed = sum(1 for it in top if _order(it)[0] == 2)
+
+    meta = {
+        "closed_in_top": closed,
+        "profile": profile.get("name"),
+        "profile_id": profile.get("id"),
+        "profile_note": profile.get("_note", ""),
+        "analyzed": len(top),
+        "elapsed_s": round(time.time() - t0, 1),
+        "cost_usd": round(sum((r.get("meta") or {}).get("cost_usd", 0) or 0 for r in results), 4),
+        "models": sorted({r.get("model") for r in results if r.get("model")}),
+    }
+    return ranked, meta

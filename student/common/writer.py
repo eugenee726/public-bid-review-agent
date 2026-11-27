@@ -180,3 +180,161 @@ def render_enveloped(kind: str, query: str, payload: Dict[str, Any], saved_path:
     else:
         body = f"### 결과\n\n(알 수 없는 kind: {kind})"
     return _compose_envelope(kind, query, body, saved_path)
+
+
+# --------- Day3 공고 분석 보고서 (LLM 없이 코드로 조립) ---------
+_VERDICT_ICON = {"가능": "🟢 가능", "확인 필요": "🟡 확인 필요", "불가": "🔴 불가"}
+
+
+def _dday(date_str: str, today=None):
+    from datetime import date, datetime
+    try:
+        d = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+    return (d - (today or date.today())).days
+
+
+def _dday_label(date_str: str, today=None) -> str:
+    n = _dday(date_str, today)
+    if n is None:
+        return "마감일 확인 필요"
+    if n < 0:
+        return f"{date_str} (**마감됨**, {-n}일 지남)"
+    return f"{date_str} (D-{n})" if n else f"{date_str} (**오늘 마감**)"
+
+
+def _val(fields: dict, key: str):
+    f = (fields or {}).get(key) or {}
+    return f.get("value"), f.get("evidence"), f.get("unverified", False)
+
+
+def _md_cell(s) -> str:
+    return str(s or "-").replace("|", "／").replace("\n", " ")
+
+
+def render_day3_report(query: str, payload: Dict[str, Any], today=None) -> str:
+    """
+    공고 분석 보고서. 사실(필드·판정·근거)은 모두 분석 결과에서 가져오고, 문장은 코드로 조립한다.
+    구성: 머리말 → 요약 3줄 → 상위 N건 카드 → 나머지 후보 → 안내
+    """
+    from datetime import datetime
+
+    items = payload.get("items", [])
+    meta = payload.get("analysis_meta") or {}
+    analyzed = [it for it in items if it.get("analysis")]
+    rest = [it for it in items if not it.get("analysis")]
+
+    lines = ["# 공고 분석 보고서", ""]
+    lines.append(f"- 생성: {datetime.now().strftime('%Y-%m-%d %H:%M')}  ·  질의: {query}")
+    if meta:
+        note = f" ({meta['profile_note']})" if meta.get("profile_note") else ""
+        lines.append(f"- 회사 프로필: **{meta.get('profile', '-')}**{note}")
+        lines.append(f"- 분석: 상위 {meta.get('analyzed', 0)}건 · 모델 {', '.join(meta.get('models') or ['-'])}"
+                     f" · {meta.get('elapsed_s', 0)}초 · 추정 비용 ${meta.get('cost_usd', 0):.3f}")
+    lines.append("")
+
+    if not items:
+        lines.append("관련 공고를 찾지 못했습니다. 검색어를 바꾸거나 기관명(NIPA, 중기부 등)을 넣어 보세요.")
+        return "\n".join(lines)
+
+    # ---- 요약 3줄
+    if analyzed:
+        cnt = {"가능": 0, "확인 필요": 0, "불가": 0}
+        open_dates, closed, check_items = [], 0, 0
+        for it in analyzed:
+            a = it["analysis"]
+            cnt[a.get("fit", {}).get("verdict", "확인 필요")] += 1
+            check_items += sum(1 for r in a.get("fit", {}).get("reasons", []) if r.get("verdict") == "확인 필요")
+            n = _dday(it.get("close_date"), today)
+            if n is not None and n >= 0:
+                open_dates.append((n, it))
+            elif n is not None:
+                closed += 1
+        lines.append("## 요약")
+        lines.append(f"1. **판정**: 가능 {cnt['가능']} · 확인 필요 {cnt['확인 필요']} · 불가 {cnt['불가']} (상위 {len(analyzed)}건)")
+        if open_dates:
+            n, it = min(open_dates, key=lambda x: x[0])
+            lines.append(f"2. **가장 임박한 마감**: {it.get('title', '-')} — D-{n}" + (f" (마감 지난 공고 {closed}건 별도)" if closed else ""))
+        else:
+            lines.append(f"2. **마감**: 접수 중인 공고를 확인하지 못함" + (f" (마감 지난 공고 {closed}건)" if closed else ""))
+        lines.append(f"3. **사람이 확인할 조건**: {check_items}개 (각 공고 카드의 🟡 항목)")
+        lines.append("")
+
+    # ---- 공고 카드
+    for i, it in enumerate(analyzed, 1):
+        a = it["analysis"]
+        fit = a.get("fit", {})
+        f = a.get("fields", {})
+        title = it.get("title") or a.get("notice_title") or "(제목 없음)"
+        lines.append(f"## {i}. [{title}]({it.get('url')})")
+        org = a.get("organization") or it.get("agency")
+        lines.append(f"**적합도: {_VERDICT_ICON.get(fit.get('verdict'), fit.get('verdict'))}**"
+                     + (f"  ·  주관: {org}" if org else ""))
+        lines.append("")
+        lines.append(f"- **접수 마감**: {_dday_label(it.get('close_date') or _val(f, 'close_date')[0], today)}")
+        amt = _val(f, "support_amount")[0]
+        lines.append(f"- **지원 규모·자부담**: {amt or '원문에서 확인되지 않음'}")
+        elig = _val(f, "eligibility")[0]
+        lines.append(f"- **신청 자격**: {elig or '원문에서 확인되지 않음'}")
+        exc = _val(f, "exclusions")[0]
+        lines.append(f"- **제외 조건**: {', '.join(exc) if exc else '원문에서 확인되지 않음'}")
+        contact = _val(f, "contact")[0]
+        if contact:
+            lines.append(f"- **문의**: {contact}")
+
+        reasons = fit.get("reasons", [])
+        if reasons:
+            lines.append("")
+            lines.append("| 조건 (공고) | 우리 회사 | 판정 | 근거 (원문 인용) |")
+            lines.append("|---|---|---|---|")
+            for r in reasons:
+                v = _VERDICT_ICON.get(r.get("verdict"), r.get("verdict"))
+                if r.get("original_verdict"):
+                    v += f" (모델 판정 '{r['original_verdict']}' → 근거 미검증으로 강등)"
+                ev = f"“{r.get('evidence')}”" if r.get("evidence_verified") else "근거 없음"
+                lines.append(f"| {_md_cell(r.get('condition'))} | {_md_cell(r.get('profile_value'))} | {v} | {_md_cell(ev)} |")
+        for n in fit.get("notes", []):
+            lines.append(f"- ⚠️ {n}")
+
+        docs = _val(f, "required_docs")[0]
+        if docs:
+            lines.append("")
+            lines.append("**제출 서류 체크리스트**")
+            lines.extend(f"- [ ] {d}" for d in docs)
+
+        src = a.get("source") or {}
+        status = []
+        if a.get("status") == "error":
+            status.append(f"분석 실패: {a.get('error', '')[:100]}")
+        if a.get("status") == "no_source":
+            status.append("원문 확보 실패")
+        status += src.get("notes", [])
+        if src.get("truncated"):
+            status.append("원문이 길어 앞부분만 분석")
+        dropped = (a.get("checks") or {}).get("fields_dropped", 0)
+        if dropped:
+            status.append(f"근거가 원문과 일치하지 않아 제외한 값 {dropped}개")
+        lines.append("")
+        lines.append(f"<sub>원문 상태: {' · '.join(status) if status else '정상'}"
+                     f"{' · 수집: ' + src['fetched_via'] if src.get('fetched_via') else ''}</sub>")
+        lines.append("")
+
+    # ---- 나머지 후보
+    if rest:
+        lines.append("## 기타 후보 (상세 분석 안 함)")
+        lines.append("| # | 제목 | 마감 | 링크 |")
+        lines.append("|---:|---|---|---|")
+        for j, it in enumerate(rest[:7], len(analyzed) + 1):
+            lines.append(f"| {j} | {_md_cell(it.get('title'))} | {it.get('close_date') or '-'} | {it.get('url')} |")
+        lines.append("")
+
+    lines.append("---")
+    lines.append("> " + ((analyzed[0]["analysis"].get("disclaimer")) if analyzed else "최종 지원 결정은 담당자가 원문을 확인한 뒤 내려 주세요."))
+    lines.append("> 세부 조건은 \"1번 공고 자부담 비율은?\"처럼 물어보시고, 공유하려면 \"보고서 슬랙으로 보내줘\"라고 입력하세요.")
+    return "\n".join(lines)
+
+
+def compose_envelope(kind: str, query: str, body_md: str, saved_path: str) -> str:
+    """이미 렌더된 본문에 머리말/푸터를 붙인다."""
+    return _compose_envelope(kind, query, body_md, saved_path)
