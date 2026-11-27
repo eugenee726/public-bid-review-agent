@@ -206,6 +206,46 @@ def fetch_detail(url: str, use_cache: bool = True, allow_web_fetch: bool = True)
     return res
 
 
+MAX_BID_PDFS = 3
+
+
+def fetch_bid_detail(notice: Dict[str, Any], use_cache: bool = True) -> Dict[str, Any]:
+    """
+    나라장터 입찰공고 원문 확보. 상세 웹페이지는 자바스크립트로 그려져 직접 읽기 어려우므로
+    API가 주는 첨부(공고서·제안요청서) 중 PDF를 내려받아 합친다 (실측: IT 용역 30건 중 28건에 PDF 공고서).
+    HWP·ZIP 등은 읽지 않고 '미확인 첨부'로 남긴다 (후처리 R4).
+    """
+    atts = [dict(a) for a in notice.get("attachments", [])]
+    res: Dict[str, Any] = {"url": notice.get("url", ""), "status": "error", "kind": "bid", "text": "",
+                           "attachments": atts, "fetched_via": "http", "notes": [], "error": ""}
+    parts, errors = [], []
+    # 데이터 품질: 파일명에 다른 공고번호가 들어 있으면 잘못 첨부된 파일로 보고 쓰지 않는다
+    # (실측: 'R26BK01843717' 공고에 'R26BK01845527_….pdf'가 첨부된 사례)
+    own_no = (notice.get("bid") or {}).get("bid_no") or ""
+    for a in atts:
+        other = [x for x in re.findall(r"R\d{2}[A-Z]{2}\d{8}", a.get("name", "")) if x != own_no]
+        if own_no and other:
+            a["mismatch"] = other[0]
+            res["notes"].append(f"첨부 '{a['name'][:40]}'는 다른 공고({other[0]})의 파일로 보여 제외")
+    for a in [a for a in atts if a.get("type") == "pdf" and a.get("url") and not a.get("mismatch")][:MAX_BID_PDFS]:
+        d = fetch_detail(a["url"], use_cache=use_cache, allow_web_fetch=False)
+        if d["status"] == "ok" and d.get("text"):
+            parts.append(f"[첨부: {a['name']}]\n{d['text']}")
+            a["parsed"] = True
+        else:
+            a["parsed"] = False
+            errors.append(f"{a['name']}: {d.get('error') or d.get('status')}")
+    n_unread = unparsed_attachments(atts)
+    if n_unread:
+        kinds = sorted({a["type"].upper() for a in atts if not (a["type"] == "pdf" and a.get("parsed"))})
+        res["notes"].append(f"첨부 {n_unread}건 미확인 ({'/'.join(kinds)}: 자동 분석 미지원 또는 실패)")
+    if parts:
+        res.update(status="ok", text="\n\n".join(parts))
+    else:
+        res["error"] = "; ".join(errors) or "PDF 첨부 없음"
+    return res
+
+
 def _fetch_html(url: str, res: Dict[str, Any], allow_web_fetch: bool) -> None:
     text, atts, http_err = "", [], ""
     try:

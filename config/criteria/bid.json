@@ -1,0 +1,31 @@
+{
+  "_note": "공공 입찰(나라장터 용역) 참여 검토 기준. analyze.py가 이 파일로 추출 스키마·지시문을 만든다. 확산: 다른 업무는 이 파일만 새로 쓴다.",
+  "type": "bid",
+  "title": "입찰 참여 검토",
+  "labels": {"가능": "Go", "확인 필요": "조건부 Go", "불가": "No-Go"},
+  "structured_fields": {
+    "_note": "나라장터 API 값으로 채우고 코드로 판정 (LLM 미사용)",
+    "close_date": "입찰 마감일 (bidClseDt, 없으면 개찰일)",
+    "qualification_deadline": "입찰참가자격 등록 마감 (bidQlfctRgstDt)",
+    "budget_krw": "배정예산 (asignBdgtAmt)",
+    "eval_ratio": "기술:가격 평가 비율 (techAbltEvlRt:bidPrceEvlRt)",
+    "license_limits": "면허·업종 제한 (getBidPblancListInfoLicenseLimit)",
+    "region_limits": "참가가능지역 (getBidPblancListInfoPrtcptPsblRgn)"
+  },
+  "fields": {
+    "qualification":    {"label": "입찰 참가자격 요약", "kind": "text"},
+    "license_required": {"label": "요구 면허·업종·등록", "kind": "text"},
+    "sme_limit":        {"label": "중소기업·소기업 참여 제한", "kind": "text"},
+    "track_record_req": {"label": "실적 요건 (참가자격 또는 평가 기준)", "kind": "text"},
+    "staff_req":        {"label": "인력 요건 (자격·등급·상주 인원)", "kind": "text"},
+    "joint_bid":        {"label": "공동수급 허용 여부·조건", "kind": "text"},
+    "required_docs":    {"label": "제출 서류", "kind": "list"},
+    "contact":          {"label": "문의처", "kind": "text"}
+  },
+  "company_evidence_fields": ["track_record_req", "staff_req", "license_required", "qualification"],
+  "verdict_rules": [
+    "불가(No-Go): 참가자격·면허·지역·기업 규모 요건을 명확히 충족하지 못하거나, 회사 사내 기준상 수행하지 않는 분야(사업 영역 밖)",
+    "가능(Go): 원문에서 확인한 주요 참가자격을 모두 충족하고, 실적·인력 요건도 사내 자료 근거로 충족",
+    "확인 필요(조건부 Go): 일부 조건을 원문이나 사내 자료로 확인할 수 없음, 또는 공동수급·인력 확보 등 조건이 붙어야 참여 가능"
+  ]
+}
