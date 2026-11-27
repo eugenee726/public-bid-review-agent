@@ -225,6 +225,22 @@ def verdict_text(v: str, labels: Dict[str, str] = None, icon: bool = True) -> st
     return f"{_ICON.get(v, '')} {lab}".strip() if icon else lab
 
 
+def reason_row(r: Dict[str, Any], labels: Dict[str, str] = None, icon: bool = True) -> tuple:
+    """조건 표 한 줄: (조건, 우리 회사, 판정, 공고 근거, 회사 근거). 마크다운·Word가 같은 문구를 쓴다."""
+    v = verdict_text(r.get("verdict"), labels, icon)
+    if r.get("original_verdict"):
+        v += f" (모델 '{r['original_verdict']}' → 근거 미검증으로 강등)"
+    if r.get("source") == "api":
+        ev = r.get("evidence")
+    else:
+        ev = f"“{r.get('evidence')}”" if r.get("evidence_verified") else "근거 없음"
+    ce = f"“{r['company_evidence']}” ({r.get('company_doc') or '-'})" if r.get("company_evidence") else "-"
+    return (r.get("condition"), r.get("profile_value"), v, ev, ce)
+
+
+REASON_HEADERS = ("조건", "우리 회사", "판정", "공고 근거", "회사 근거")
+
+
 def _field_labels(kind: str) -> Dict[str, str]:
     try:
         from student.day3.impl.analyze import load_criteria
@@ -334,9 +350,10 @@ def _summary_counts(m: Dict[str, Any]) -> str:
     return " · ".join(f"{verdict_text(v, lab, icon=False)} {m['counts'].get(v, 0)}" for v in ("가능", "확인 필요", "불가"))
 
 
-def render_day3_report(query: str, payload: Dict[str, Any], today=None) -> str:
-    """공고 참여 검토서 (마크다운). 구성: 머리말 → 요약 → 공고 카드 → 기타 후보 → 안내"""
-    m = build_report_model(query, payload, today)
+def render_day3_report(query: str, payload: Dict[str, Any], today=None, model: Dict[str, Any] = None) -> str:
+    """공고 참여 검토서 (마크다운). 구성: 머리말 → 요약 → 공고 카드 → 기타 후보 → 안내
+    model을 넘기면 그것을 쓴다(같은 모델로 .docx·Slack 요약도 만들기 위해)."""
+    m = model or build_report_model(query, payload, today)
     L = [f"# {m['title']}", ""]
     L.append(f"- 생성: {m['generated']}  ·  질의: {query}")
     if m["profile"]:
@@ -377,15 +394,7 @@ def render_day3_report(query: str, payload: Dict[str, Any], today=None) -> str:
         if c["reasons"]:
             L += ["", "| 조건 | 우리 회사 | 판정 | 공고 근거 | 회사 근거 |", "|---|---|---|---|---|"]
             for r in c["reasons"]:
-                v = verdict_text(r.get("verdict"), c["labels"])
-                if r.get("original_verdict"):
-                    v += f" (모델 '{r['original_verdict']}' → 근거 미검증으로 강등)"
-                if r.get("source") == "api":
-                    ev = r.get("evidence")
-                else:
-                    ev = f"“{r.get('evidence')}”" if r.get("evidence_verified") else "근거 없음"
-                ce = f"“{r['company_evidence']}” ({r.get('company_doc') or '-'})" if r.get("company_evidence") else "-"
-                L.append(f"| {_md_cell(r.get('condition'))} | {_md_cell(r.get('profile_value'))} | {v} | {_md_cell(ev)} | {_md_cell(ce)} |")
+                L.append("| " + " | ".join(_md_cell(x) for x in reason_row(r, c["labels"])) + " |")
         for n in c["notes"]:
             L.append(f"- ⚠️ {n}")
         if c["required_docs"]:

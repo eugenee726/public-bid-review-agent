@@ -2,8 +2,9 @@
 """
 Day3: 정부사업 공고 에이전트 (탐색 → 상위 N건 분석 → 보고서 → 요청 시 Slack 공유)
 - 질의를 받아 Day3 본체(impl/agent.py)의 Day3Agent.handle 호출
-- 분석 보고서를 코드로 조립(writer.render_day3_report) → 파일 저장 → session state 저장 → LlmResponse 반환
-- "슬랙으로 보내줘" 같은 요청이면 검색하지 않고 마지막 보고서를 Slack으로 전송
+- 검토서 모델(writer.build_report_model) 하나로 화면(.md)·Word(.docx)·Slack 요약을 만든다 → 판정·숫자가 어긋나지 않음
+- 파일 저장(.md + .docx) → session state 저장 → LlmResponse 반환
+- "슬랙으로 보내줘" 같은 요청이면 검색하지 않고 마지막 검토서를 공유 (요약 메시지 + .docx 첨부)
 """
 
 from __future__ import annotations
@@ -23,9 +24,10 @@ from student.common.adk_utils import user_query
 from student.day3.impl.agent import Day3Agent
 # 공용 렌더/저장/스키마
 from student.common.fs_utils import save_markdown, PROCESSED_DIR
-from student.common.writer import render_day3, render_day3_report, render_enveloped, compose_envelope
+from student.common.writer import (render_day3, render_day3_report, compose_envelope, build_report_model,
+                                   render_slack_summary)
 from student.common.schemas import Day3Plan
-from student.common.slack import post_report
+from student.common.slack import share_report
 
 
 MODEL = adk_model()
@@ -36,6 +38,9 @@ REPORT_MARKERS = ("# 공고 분석 보고서", "# 공고 참여 검토서")
 
 STATE_REPORT_MD = "day3_last_report_md"
 STATE_REPORT_PATH = "day3_last_report_path"
+STATE_DOCX_PATH = "day3_last_docx_path"
+STATE_SLACK_SUMMARY = "day3_last_slack_summary"
+STATE_REPORT_TITLE = "day3_last_report_title"
 STATE_NOTICES = "day3_last_notices"   # Day2가 "1번 공고" 같은 지시어를 풀 때 사용
 
 
@@ -55,17 +60,26 @@ def _latest_report_file() -> Optional[Path]:
 
 
 def _send_last_report(state) -> str:
-    md = state.get(STATE_REPORT_MD) if state is not None else None
+    """마지막 검토서를 Slack으로 공유. 세션 state가 비었으면(서버 재시작 등) 최근 파일로 대체."""
+    st = state if state is not None else {}
+    summary, docx_path, title = st.get(STATE_SLACK_SUMMARY), st.get(STATE_DOCX_PATH), st.get(STATE_REPORT_TITLE)
     src = "세션"
-    if not md:
+    if not summary:
         f = _latest_report_file()
         if f is None:
-            return "보낼 보고서가 없습니다. 먼저 공고를 검색해 분석 보고서를 만들어 주세요. (예: `AI 바우처 공고 찾아줘`)"
-        md, src = f.read_text(encoding="utf-8"), f"파일 {f.name}"
-    res = post_report(md)
+            return "보낼 검토서가 없습니다. 먼저 공고를 검색해 검토서를 만들어 주세요. (예: `AI 구축 용역 입찰 찾아줘`)"
+        lines = [l for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
+        title = lines[0].lstrip("# ").strip()
+        summary = f"*📋 {title}* — 저장 파일 `{f.name}`\n" + "\n".join(
+            l for l in lines[1:12] if l.startswith(("- ", "1.", "2.", "3.")))
+        docx = f.with_suffix(".docx")
+        docx_path, src = (str(docx) if docx.exists() else None), f"파일 {f.name}"
+    res = share_report(summary, docx_path=docx_path, title=title)
     if res["ok"]:
-        return f"✅ Slack 전송 완료 (보고서 출처: {src})"
-    return f"❌ Slack 전송 실패: {res['error']}"
+        how = "요약 메시지 + 검토서 Word 파일" if res["attached"] else "요약 메시지"
+        tip = " (Word 파일을 첨부하려면 SLACK_BOT_TOKEN·SLACK_CHANNEL_ID 설정)" if res["mode"] == "webhook" else ""
+        return f"✅ Slack 공유 완료: {how} (검토서 출처: {src}){tip}"
+    return f"❌ Slack 공유 실패: {res['error']}"
 
 
 def _respond(text: str) -> LlmResponse:
@@ -89,23 +103,36 @@ def before_model_callback(
 
         # 1) 탐색 + 상위 N건 분석
         payload = _handle(query)
+        model = None
         if payload.get("analysis_meta"):
-            body_md = render_day3_report(query, payload)
+            model = build_report_model(query, payload)
+            body_md = render_day3_report(query, payload, model=model)
         else:  # 분석을 끈 경우(DAY3_DETAIL_TOPK=0) 기존 표
             body_md = render_day3(query, payload)
         saved = save_markdown(query=query, route="day3", markdown=body_md)
+        docx_path, docx_note = None, ""
+        if model and model["cards"]:
+            try:   # Word 파일 실패가 검토서 응답을 막지 않도록
+                from student.common.docx_report import render_docx
+                docx_path = render_docx(model, Path(saved).with_suffix(".docx"))
+                docx_note = f"\n> Word 검토서: `{docx_path}`"
+            except Exception as e:
+                docx_note = f"\n> ⚠️ Word 파일 생성 실패: {str(e)[:120]}"
 
         # 2) 다음 턴(Slack 전송, Day2 후속 질문)을 위해 state에 보관 (JSON 직렬화 가능한 값만)
         if state is not None:
             state[STATE_REPORT_MD] = body_md
             state[STATE_REPORT_PATH] = saved
+            state[STATE_DOCX_PATH] = docx_path
+            state[STATE_SLACK_SUMMARY] = render_slack_summary(model) if model else body_md[:3000]
+            state[STATE_REPORT_TITLE] = model["title"] if model else "공고 분석 보고서"
             state[STATE_NOTICES] = [
                 {"rank": i, "title": it.get("title", ""), "url": it.get("url", ""),
                  "agency": it.get("agency", ""), "close_date": it.get("close_date", "")}
                 for i, it in enumerate([x for x in payload.get("items", []) if x.get("analysis")], 1)
             ]
 
-        return _respond(compose_envelope("day3", query, body_md, saved))
+        return _respond(compose_envelope("day3", query, body_md, saved) + docx_note)
     except Exception as e:
         return _respond(f"Day3 에러: {e}")
 

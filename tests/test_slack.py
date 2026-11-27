@@ -74,5 +74,80 @@ class TestSlackIntent(unittest.TestCase):
             self.assertIsNone(SLACK_REQUEST.search(q), q)
 
 
+def _resp(json_body=None, status=200):
+    r = mock.Mock(status_code=status, text="ok")
+    r.json.return_value = json_body or {}
+    return r
+
+
+class TestBotUpload(unittest.TestCase):
+    """봇 토큰 3단계 업로드 (requests.post mock, 실제 전송 없음)"""
+    ENV = {"SLACK_BOT_TOKEN": "xoxb-test-secret", "SLACK_CHANNEL_ID": "C0TEST", "SLACK_WEBHOOK_URL": ""}
+    UP = {"ok": True, "upload_url": "https://files.slack.test/up", "file_id": "F1"}
+
+    def setUp(self):
+        import tempfile
+        fd, self.path = tempfile.mkstemp(suffix=".docx")
+        os.write(fd, b"PK fake docx")
+        os.close(fd)
+
+    def tearDown(self):
+        os.unlink(self.path)
+
+    def test_three_steps(self):
+        calls = [_resp(self.UP), _resp(status=200), _resp({"ok": True})]
+        with mock.patch.dict(os.environ, self.ENV), mock.patch.object(slack.requests, "post", side_effect=calls) as p:
+            res = slack.share_report("요약", docx_path=self.path, title="검토서")
+        self.assertTrue(res["ok"] and res["attached"])
+        self.assertEqual(res["mode"], "bot")
+        urls = [c.args[0] for c in p.call_args_list]
+        self.assertTrue(urls[0].endswith("files.getUploadURLExternal"))
+        self.assertEqual(urls[1], "https://files.slack.test/up")
+        self.assertTrue(urls[2].endswith("files.completeUploadExternal"))
+        self.assertNotIn("headers", p.call_args_list[1].kwargs)   # 업로드 URL에는 토큰을 보내지 않음
+        body = p.call_args_list[2].kwargs["json"]
+        self.assertEqual((body["channel_id"], body["initial_comment"], body["files"][0]["id"]), ("C0TEST", "요약", "F1"))
+
+    def test_not_in_channel_hint_and_no_token_leak(self):
+        calls = [_resp(self.UP), _resp(status=200), _resp({"ok": False, "error": "not_in_channel"})]
+        with mock.patch.dict(os.environ, self.ENV), mock.patch.object(slack.requests, "post", side_effect=calls):
+            res = slack.share_report("요약", docx_path=self.path)
+        self.assertFalse(res["ok"])
+        self.assertIn("/invite", res["error"])
+        self.assertNotIn("xoxb-test-secret", res["error"])
+
+    def test_network_error_no_token_leak(self):
+        err = slack.requests.ConnectionError("Bearer xoxb-test-secret refused")
+        with mock.patch.dict(os.environ, self.ENV), mock.patch.object(slack.requests, "post", side_effect=err):
+            res = slack.share_report("요약", docx_path=self.path)
+        self.assertFalse(res["ok"])
+        self.assertNotIn("xoxb", res["error"])
+
+    def test_bot_without_file_posts_text(self):
+        with mock.patch.dict(os.environ, self.ENV), \
+                mock.patch.object(slack.requests, "post", return_value=_resp({"ok": True})) as p:
+            res = slack.share_report("요약", docx_path=None)
+        self.assertTrue(res["ok"])
+        self.assertFalse(res["attached"])
+        self.assertTrue(p.call_args.args[0].endswith("chat.postMessage"))
+
+    def test_webhook_fallback_summary_only(self):
+        env = {"SLACK_BOT_TOKEN": "", "SLACK_CHANNEL_ID": "", "SLACK_WEBHOOK_URL": "https://hooks.slack.test/x"}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(slack.requests, "post", return_value=mock.Mock(status_code=200, text="ok")) as p:
+            res = slack.share_report("요약", docx_path=self.path)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["mode"], "webhook")
+        self.assertFalse(res["attached"])
+        self.assertEqual(p.call_args.args[0], "https://hooks.slack.test/x")
+
+    def test_nothing_configured(self):
+        env = {"SLACK_BOT_TOKEN": "", "SLACK_CHANNEL_ID": "", "SLACK_WEBHOOK_URL": ""}
+        with mock.patch.dict(os.environ, env), mock.patch.object(slack.requests, "post") as p:
+            res = slack.share_report("요약")
+        p.assert_not_called()
+        self.assertFalse(res["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()
