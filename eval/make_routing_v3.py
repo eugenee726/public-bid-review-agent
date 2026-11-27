@@ -174,3 +174,19 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def write_review_sheet():
+    """사람 검수용 CSV: 정답이 맞으면 '검수'에 O, 틀리면 올바른 담당(Day1/Day2/Day3/CLARIFY)을 적는다."""
+    import csv
+    from eval.common import EVAL_DIR, load_jsonl
+    rows = load_jsonl(DATA_DIR / "routing_v3_all.jsonl")
+    out = EVAL_DIR / "review" / "routing_v3_review.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "유형", "직전 대화", "질문", "초안 정답", "초안 근거", "검수(O 또는 올바른 담당)", "메모"])
+        for r in rows:
+            hist = " → ".join(f"[{h['role']}{'/' + h['agent'] if h.get('agent') else ''}] {h['text']}" for h in r.get("history") or [])
+            w.writerow([r["id"], r["category"], hist, r["query"], r["expected"], r["rationale"], "", ""])
+    print(f"검수 시트: {out}")

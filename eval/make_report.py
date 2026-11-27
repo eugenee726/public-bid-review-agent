@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from eval.common import EVAL_DIR, RESULT_DIR  # noqa: E402
+from eval.common import DATA_DIR, EVAL_DIR, RESULT_DIR  # noqa: E402
 
 FIG = EVAL_DIR / "figures"
 FIG.mkdir(exist_ok=True)
@@ -126,6 +126,118 @@ def fig_gate():
     return s, pd.crosstab([z["source"], z["answerable"]], z["zone"]).reset_index()
 
 
+def _wilson(k, n, z=1.96):
+    import math
+    if not n:
+        return (0.0, 0.0)
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
+def notice_domain_section() -> str:
+    """2차 개편(공고 업무 도메인) 결과. 기존 1~6절과 독립된 세트·지표."""
+    import json
+
+    # ---- 라우팅 v3 세트
+    runs = [("v2", "Sonnet 5.5", "v2_v3_{s}"), ("v3", "Sonnet 5.5", "v3_v3_{s}"),
+            ("v3", "Opus 5.5", "v3_v3_{s}_opus55")]
+    rows = []
+    for split in ("test", "dev"):
+        for prompt, model, pat in runs:
+            p = RESULT_DIR / f"routing_{pat.format(s=split)}.csv"
+            if not p.exists():
+                continue
+            df = pd.read_csv(p)
+            k, n = int(df["correct"].sum()), len(df)
+            lo, hi = _wilson(k, n)
+            clar = df[df["category"] == "clarify"]
+            rows.append({"세트": split, "프롬프트": prompt, "라우터 모델": model,
+                         "정확도": f"{k / n:.0%}", "95% CI": f"{lo:.0%}~{hi:.0%}", "n": n,
+                         "되묻기 정답": f"{int(clar['correct'].sum())}/{len(clar)}",
+                         "일관성(3회)": f"{df['consistent'].mean():.0%}" if split == "test" else "-",
+                         "지연 중앙값": f"{pd.to_numeric(df['latency_s'], errors='coerce').median():.1f}s"})
+    rt = pd.DataFrame(rows)
+    allp = DATA_DIR / "routing_v3_all.jsonl"
+    reviewed = sum(json.loads(l).get("reviewed_by_human", False) for l in allp.read_text(encoding="utf-8").splitlines() if l.strip()) if allp.exists() else 0
+
+    # ---- 공고 분석
+    arows = []
+    for tag, model in (("opus55", "Opus 5.5"), ("sonnet55", "Sonnet 5.5")):
+        p = RESULT_DIR / f"analyze_{tag}_summary.csv"
+        if not p.exists():
+            continue
+        s = pd.read_csv(p).iloc[0]
+        arows.append({"분석 모델": model, "필드 정확도": f"{s.field_accuracy:.1%}",
+                      "판정 정확도": f"{s.verdict_accuracy:.1%}",
+                      "판정 정확도(후처리 전)": f"{s.verdict_accuracy_without_postprocess:.1%}",
+                      "치명 오판": int(s.critical_errors), "'확인 필요' 비율": f"{s.check_needed_ratio:.0%}",
+                      "과잉 보류": int(s.over_hold), "건당 비용": f"${s.cost_per_notice_usd:.3f}",
+                      "지연 중앙값": f"{s.latency_median_s:.0f}s"})
+    at = pd.DataFrame(arows)
+    goldp = DATA_DIR / "analyze_gold.jsonl"
+    gold = [json.loads(l) for l in goldp.read_text(encoding="utf-8").splitlines() if l.strip()] if goldp.exists() else []
+    g_rev = sum(g.get("reviewed_by_human", False) for g in gold)
+    g_dist = pd.Series([g["verdicts"][p]["verdict"] for g in gold for p in g["verdicts"]]).value_counts().to_dict() if gold else {}
+    cmp = RESULT_DIR / "analyze_opus55_confusion.csv"
+    cm = pd.read_csv(cmp).to_markdown(index=False) if cmp.exists() else "_(없음)_"
+
+    return f"""
+
+---
+
+# 2차 개편: 정부 지원사업 공고 검토 업무 (AX)
+
+> 기획 배경·설계 판단은 [docs/ax_proposal.md](../docs/ax_proposal.md), [docs/decision_log.md](../docs/decision_log.md) 참고.
+> **잠정 수치**: 정답 라벨은 Claude 초안이며 사람 검수 진행 중 (라우팅 {reviewed}/60, 분석 {g_rev}/{len(gold)} 검수 완료).
+> 검수로 라벨이 바뀌면 예측은 캐시에 있으므로 재실행 없이 다시 채점한다.
+
+## 7. 라우팅 v3 — 담당이 겹치는 질문을 나누는가
+
+- 기존 1절의 100%는 주가·의료문서·공고처럼 **도메인이 갈라진 질의**라서 나온 수치. 개편 후 세 에이전트가 모두 '공고'를 다루므로
+  경계를 시험하는 새 세트 60건(명확 24 · 경계 18 · 복합 의도 6 · 멀티턴 6 · 되묻기/범위 밖 6)을 **프롬프트 v3 작성 전에 고정**.
+- dev 40건으로만 프롬프트를 고치고, test 20건은 마지막에 1회 실행.
+  **dev 수치는 오답을 보고 고친 결과라 성능 근거로 쓰지 않는다.**
+
+{_md(rt)}
+
+- v2 → v3 개선의 핵심은 **되묻기 허용**: v2는 '직접 답변 금지'라 대상이 불분명한 질문도 아무 에이전트로 보냈다.
+- Opus 라우터는 test 오류 0건이지만 n=20이라 CI 하한이 84%. Sonnet과의 차이(1건)는 통계적으로 구분되지 않는다
+  → 라우터는 비용·지연이 낮은 **Sonnet 유지** (라우팅 1턴 실측 $0.006 vs $0.0135).
+
+## 8. 공고 분석 — 필드 추출과 지원 가능 판정
+
+- 실제 공고 15건(NIPA HTML형 7 · 기업마당 지자체/HWP형 8) × 회사 프로필 2종 = 판정 30건.
+  정답 판정 분포: {g_dist}
+- 채점은 LLM 없이: 필드는 정답 '핵심어'가 예측값에 모두 있으면 정답, 판정은 정확히 일치해야 정답.
+- **치명 오판** = 정답 '불가'를 '가능'으로 판정 (목표 0). **과잉 보류** = 판정할 수 있는데 '확인 필요'로 미룸.
+
+{_md(at)}
+
+**판정 혼동행렬 (Opus 5.5, 행=정답 · 열=예측)**
+
+{cm}
+
+- 두 모델 모두 치명 오판 0건. Opus가 판정 정확도 +3.3%p(30건 중 1건)로 앞서지만 비용은 약 2배.
+  지원 판단은 오판 비용이 크므로 기본값 **Opus 유지**, 대량 처리 시 Sonnet 전환 가능(`ANALYZE_MODEL`).
+- **후처리 규칙의 비용**: 근거 미검증·미확인 첨부 시 '가능'을 보류하는 규칙(R2·R4)이 판정 정확도를 낮출 수 있다
+  (Opus 93.3% → 90.0%). 안전성(치명 오판 0)과 유용성('확인 필요' 비율)의 트레이드오프로 의도된 결과이며,
+  이 세트에서는 후처리 전에도 치명 오판이 0건이라 규칙의 효과는 아직 확인되지 않았다(더 큰 세트 필요).
+- '제외 조건'은 정답·예측 모두 15건 전부 '없음' → 원문 HTML에 제외 조건이 거의 없고 첨부(HWP)에 있다는 뜻일 가능성. 검수 시 중점 확인.
+
+## 9. 2차 개편의 한계
+
+- **같은 계열 모델의 상관**: 평가셋·정답 초안 생성(Opus)과 시스템(Sonnet/Opus)이 같은 Claude 계열 → 높은 일치율이 과대평가일 수 있음.
+  사람 검수 + 사람이 직접 쓴 질문 추가로 보완 예정.
+- **표본 크기**: 라우팅 test 20, 분석 15건. 1건 = 5%p / 3.3%p.
+- **HWP 미지원**: 기업마당 공고는 핵심 내용이 HWP 첨부에 있어 '확인 필요'로 남는 비율이 높다.
+- **수집 품질**: 실제 질의 "AI 바우처 공고"에서 검색 상위 3건이 모두 마감 공고였다 → 보고서에 '마감됨' 표시·접수 중 우선 정렬로 완화, 수집 단계 개선은 다음 과제.
+- **업무 효과(검토 시간)**: 실측 전 — [docs/metrics.md](../docs/metrics.md) 템플릿.
+"""
+
+
 def main():
     rt = fig_routing()
     ret = fig_retrieval()
@@ -224,6 +336,7 @@ Faithfulness가 1.0으로 나와 "같은 모델이 관대하게 채점한 것 �
 - **Day3 마감일 추출**: 규칙을 만들며 본 20건으로 측정 → 실제 수집 데이터에서의 채움률은 별도 측정 필요.
 - **Day1 티커**: "SK하이닉스"의 SK처럼 한글 회사명 접두어 오인식 1건 잔존.
 """
+    md += notice_domain_section()
     (EVAL_DIR / "REPORT.md").write_text(md, encoding="utf-8")
     print(f"→ {EVAL_DIR / 'REPORT.md'}, figures: {sorted(p.name for p in FIG.glob('*.png'))}")
 
