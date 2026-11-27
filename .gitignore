@@ -13,7 +13,9 @@ __pycache__/
 /Industry-tailored-Agents/
 
 # 저작권 문서: 출처는 README 참고, 로컬에만 보관
-data/raw/*.pdf
+data/raw/**/*.pdf
+data/raw/**/*.hwp
+data/raw/**/*.hwpx
 
 # 개인 포트폴리오 원고 (GitHub 비공개)
 PORTFOLIO.md
@@ -21,3 +23,7 @@ PORTFOLIO.md
 # 원문 전문이 들어 있는 파일 (data/raw PDF로 재구축)
 indices/
 eval/results/faithfulness_contexts.md
+
+# 공고 원문 캐시·LLM 사용량 로그 (런타임 산출물)
+data/cache/
+data/logs/

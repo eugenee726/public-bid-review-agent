@@ -1,0 +1,15 @@
+{
+  "_note": "데모용 가상 프로필 (실존 기업 아님)",
+  "name": "가상 AI 스타트업 '데모랩스'",
+  "company_type": "중소기업(벤처기업 확인)",
+  "founded": "2023-03-02",
+  "employees": 14,
+  "annual_revenue_krw": 900000000,
+  "region": "서울특별시",
+  "industry": "소프트웨어 개발 및 공급업 (AI 문서 분석 솔루션)",
+  "certifications": ["벤처기업 확인", "기업부설연구소"],
+  "past_grants": ["2024년 예비창업패키지 (완료)"],
+  "current_grants": [],
+  "tax_arrears": false,
+  "notes": "AI 솔루션 공급기업으로도, 타사 솔루션 도입 수요기업으로도 참여 가능"
+}

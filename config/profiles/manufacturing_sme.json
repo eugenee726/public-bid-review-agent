@@ -1,0 +1,15 @@
+{
+  "_note": "데모용 가상 프로필 (실존 기업 아님)",
+  "name": "가상 금속가공 제조사 '데모정밀'",
+  "company_type": "중소기업",
+  "founded": "2010-06-15",
+  "employees": 85,
+  "annual_revenue_krw": 18000000000,
+  "region": "경상남도 창원시",
+  "industry": "제조업 (자동차 부품 금속가공)",
+  "certifications": ["ISO 9001", "이노비즈"],
+  "past_grants": ["2024년 스마트공장 구축 지원사업 (완료)"],
+  "current_grants": ["2026년 제조AI 실증 지원사업 (수행 중)"],
+  "tax_arrears": false,
+  "notes": "AI 자체 개발 역량 없음. 품질검사 자동화를 위한 AI 솔루션 도입 검토 중"
+}

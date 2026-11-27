@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from google.adk.agents import Agent
-from google.adk.models.lite_llm import LiteLlm
+from student.common.llm import adk_model
 
 from student.common.schemas import GovNotices, GovNoticeItem
 from student.day3.impl.pps_api import pps_fetch_bids
@@ -28,7 +28,7 @@ def _handle(query: str) -> Dict[str, Any]:
 # ※ day1/day2와 동일한 패턴: handle만 가진 경량 Agent
 day3_pps_agent = Agent(
     name="Day3PpsAgent",
-    model=LiteLlm(model="openai/gpt-4o-mini"),
+    model=adk_model(),  # Claude로 통일 (루트 오케스트레이터에는 연결되지 않은 보조 에이전트)
     description="조달청 나라장터 OpenAPI를 사용해 입찰/사업 공고를 조회합니다.",
     instruction=(
         "사용자의 질의를 나라장터(OpenAPI) 검색어로 사용해 공고 목록을 가져오고, "
