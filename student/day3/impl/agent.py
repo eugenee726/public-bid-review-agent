@@ -7,7 +7,7 @@ Day3Agent: 정부사업 공고 에이전트(Agent-as-a-Tool)
 """
 
 from __future__ import annotations
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from concurrent.futures import ThreadPoolExecutor
 import os
 import re
@@ -143,9 +143,35 @@ def notice_scope(query: str) -> str:
 _GENERIC_TITLE = re.compile(r"^(기업마당|사업공고|지원사업 공고|공지사항|.*:\s*정보통신산업진흥원$)|>")
 
 
+def analyze_item(item: Dict[str, Any], profile: Dict[str, Any], use_company_rag: bool = True,
+                 model: Optional[str] = None) -> Dict[str, Any]:
+    """
+    공고 1건 판정. 평가 스크립트(eval/run_analyze.py)도 이 함수를 그대로 쓴다.
+      입찰: 정형 조건 코드 판정 → No-Go면 LLM 생략 / 아니면 PDF 원문 + 사내 자료 근거 + 기준 파일(bid)로 분석
+      지원사업: 웹 원문 + 기준 파일(grant)로 분석
+    """
+    from .analyze import (analyze_notice, company_evidence, fetch_bid_detail, fetch_detail, hard_nogo_result)
+
+    if item.get("notice_type") == "bid":
+        from . import hard_rules
+        from .pps_api import get_limits
+
+        b = item.get("bid") or {}
+        limits = item.get("limits") or get_limits(b.get("bid_no", ""), b.get("bid_ord") or "000")
+        hard = hard_rules.check(item, limits, profile)
+        if hard["nogo"]:
+            return hard_nogo_result(hard["structured"], hard["reasons"])
+        detail = fetch_bid_detail(item)
+        ctx = company_evidence(item.get("title", ""), b.get("category") or "") if use_company_rag else None
+        return analyze_notice(detail, profile, title_hint=item.get("title", ""), model=model, kind="bid",
+                              structured=hard["structured"], company_ctx=ctx, extra_reasons=hard["reasons"])
+    detail = fetch_detail(item["url"])
+    return analyze_notice(detail, profile, title_hint=item.get("title", ""), model=model, kind="grant")
+
+
 def _analyze_top(ranked: List[Dict[str, Any]], plan: Day3Plan):
     """상위 plan.analyze_topk건: 원문 확보 → 분석. 건별 실패가 전체를 막지 않도록 각각 try."""
-    from .analyze import analyze_notice, fetch_detail, load_profile
+    from .analyze import load_profile
 
     profile = load_profile(plan.profile)
     top = ranked[: plan.analyze_topk]
@@ -153,8 +179,7 @@ def _analyze_top(ranked: List[Dict[str, Any]], plan: Day3Plan):
 
     def work(item):
         try:
-            detail = fetch_detail(item["url"])
-            return analyze_notice(detail, profile, title_hint=item.get("title", ""))
+            return analyze_item(item, profile)
         except Exception as e:  # 예상 못 한 오류도 해당 건만 실패 처리
             return {"status": "error", "error": str(e)[:300], "fit": {"verdict": "확인 필요", "reasons": [],
                     "notes": [f"분석 중 오류: {str(e)[:120]}"]}, "fields": {}, "source": {"url": item.get("url")}}
@@ -194,5 +219,6 @@ def _analyze_top(ranked: List[Dict[str, Any]], plan: Day3Plan):
         "elapsed_s": round(time.time() - t0, 1),
         "cost_usd": round(sum((r.get("meta") or {}).get("cost_usd", 0) or 0 for r in results), 4),
         "models": sorted({r.get("model") for r in results if r.get("model")}),
+        "llm_skipped": sum(1 for r in results if r.get("status") == "hard_rule"),
     }
     return ranked, meta
