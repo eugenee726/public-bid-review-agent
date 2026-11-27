@@ -70,28 +70,39 @@ class Day3Agent:
         """
 
         _set_source_topk(plan)
+        scope = notice_scope(query) if plan.use_pps else "grant"
+        source_errors = []
 
-        # 2) Fetch 단계
+        # 2) Fetch 단계 — 지원사업(기업마당·NIPA·웹)은 scope가 bid만이면 생략
         raw = []
-        try:
-            raw += fetchers.fetch_nipa(query, plan.nipa_topk)
-        except Exception as e:
-            raw += []
-        try:
-            raw += fetchers.fetch_bizinfo(query, plan.bizinfo_topk)
-        except Exception as e:
-            raw += []
-        if plan.use_web_fallback and plan.web_topk > 0:
+        if scope in ("grant", "all"):
             try:
-                raw += fetchers.fetch_web(query, plan.web_topk)
+                raw += fetchers.fetch_nipa(query, plan.nipa_topk)
             except Exception as e:
-                raw += []
+                source_errors.append(f"NIPA: {str(e)[:120]}")
+            try:
+                raw += fetchers.fetch_bizinfo(query, plan.bizinfo_topk)
+            except Exception as e:
+                source_errors.append(f"기업마당: {str(e)[:120]}")
+            if plan.use_web_fallback and plan.web_topk > 0:
+                try:
+                    raw += fetchers.fetch_web(query, plan.web_topk)
+                except Exception as e:
+                    source_errors.append(f"웹: {str(e)[:120]}")
 
-        # 3) Normalize
+        # 3) Normalize (나라장터 결과는 이미 표준 형태라 정규화 후 합친다)
         try:
             norm = normalize_all(raw)
+            for n in norm:
+                n.setdefault("notice_type", "grant")
         except Exception:
             norm = []
+        if scope in ("bid", "all"):
+            try:
+                from .pps_api import search_bids
+                norm += search_bids(query, lookback_days=plan.pps_lookback_days, max_items=plan.pps_topk)
+            except Exception as e:   # 키가 가려진 메시지 (pps_api.PPSError)
+                source_errors.append(f"나라장터: {str(e)[:160]}")
 
         # 4) Rank
         try:
@@ -108,9 +119,25 @@ class Day3Agent:
         return {
             "type": "gov_notices",
             "query": query,
+            "scope": scope,
             "items": ranked,
             "analysis_meta": analyzed_meta,
+            "source_errors": source_errors,
         }
+
+
+_BID_WORDS = re.compile(r"입찰|용역|나라장터|조달|RFP|제안요청|발주|구축\s*사업|유지\s*보수|ISP|ISMP", re.I)
+_GRANT_WORDS = re.compile(r"지원\s*사업|바우처|모집|지원금|보조금|공모|창업|R&D\s*과제|정책\s*자금|기업마당|K-?스타트업")
+
+
+def notice_scope(query: str) -> str:
+    """질의가 입찰(bid)·지원사업(grant)·둘 다(all) 중 무엇을 찾는지. 불필요한 소스 호출을 줄이기 위함."""
+    b, g = bool(_BID_WORDS.search(query or "")), bool(_GRANT_WORDS.search(query or ""))
+    if b and not g:
+        return "bid"
+    if g and not b:
+        return "grant"
+    return "all"
 
 
 _GENERIC_TITLE = re.compile(r"^(기업마당|사업공고|지원사업 공고|공지사항|.*:\s*정보통신산업진흥원$)|>")

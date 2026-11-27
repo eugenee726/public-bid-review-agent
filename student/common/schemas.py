@@ -64,6 +64,10 @@ class Day3Plan:
     # 상위 N건 상세 분석 (0이면 분석 생략 → 기존 표 출력). 비용 통제용
     analyze_topk: int = field(default_factory=lambda: int(os.getenv("DAY3_DETAIL_TOPK", "3")))
     profile: str = field(default_factory=lambda: os.getenv("COMPANY_PROFILE", "ai_startup"))
+    # 나라장터 용역 입찰 (student/day3/impl/pps_api.py)
+    use_pps: bool = True
+    pps_lookback_days: int = 21     # 최근 N일 공고 (API 조회 기간 최대 7일 → 7일 단위로 나눠 조회)
+    pps_topk: int = 15              # 랭킹 후보로 넣을 최대 입찰 건수
 
 # (선택) Day3 결과 아이템을 dataclass로 쓰고 싶다면
 @dataclass

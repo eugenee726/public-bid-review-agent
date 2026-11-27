@@ -21,7 +21,7 @@ def _is_topic_hub(url: str) -> bool:
 
 # ── 가중치/신뢰도 설정 ──────────────────────────────────────────────────────────────
 WEIGHTS = {"deadline": 0.5, "keyword": 0.3, "trust": 0.2}
-TRUST = {"nipa": 1.0, "bizinfo": 0.9, "web": 0.6}
+TRUST = {"nipa": 1.0, "bizinfo": 0.9, "pps": 1.0, "web": 0.6}   # pps: 나라장터 OpenAPI 원본
 
 _GOV_BONUS_DOMAINS = (
     "https://www.nipa.kr/home/2-2/","bizinfo.go.kr","k-startup.go.kr","g2b.go.kr",
