@@ -144,11 +144,12 @@ _GENERIC_TITLE = re.compile(r"^(기업마당|사업공고|지원사업 공고|�
 
 
 def analyze_item(item: Dict[str, Any], profile: Dict[str, Any], use_company_rag: bool = True,
-                 model: Optional[str] = None) -> Dict[str, Any]:
+                 model: Optional[str] = None, now: Optional[datetime] = None) -> Dict[str, Any]:
     """
     공고 1건 판정. 평가 스크립트(eval/run_analyze.py)도 이 함수를 그대로 쓴다.
       입찰: 정형 조건 코드 판정 → No-Go면 LLM 생략 / 아니면 PDF 원문 + 사내 자료 근거 + 기준 파일(bid)로 분석
       지원사업: 웹 원문 + 기준 파일(grant)로 분석
+    now: 마감 판정 기준 시각 (평가에서는 공고 수집 시각을 넣어, 시간이 지나도 결과가 바뀌지 않게 한다)
     """
     from .analyze import (analyze_notice, company_evidence, fetch_bid_detail, fetch_detail, hard_nogo_result)
 
@@ -158,7 +159,7 @@ def analyze_item(item: Dict[str, Any], profile: Dict[str, Any], use_company_rag:
 
         b = item.get("bid") or {}
         limits = item.get("limits") or get_limits(b.get("bid_no", ""), b.get("bid_ord") or "000")
-        hard = hard_rules.check(item, limits, profile)
+        hard = hard_rules.check(item, limits, profile, now=now)
         if hard["nogo"]:
             return hard_nogo_result(hard["structured"], hard["reasons"])
         detail = fetch_bid_detail(item)

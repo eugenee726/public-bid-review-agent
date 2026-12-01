@@ -15,9 +15,16 @@
 - 후처리 효과: 같은 LLM 출력에 후처리(R1~R4)를 적용하기 전/후 판정을 비교
 - 운영: 건당 비용·지연 (캐시 적중 시 비용 0이므로 최초 실행 기준값을 meta에서 읽음)
 
+입찰(--type bid): eval/datasets/bid_notices.jsonl(2026-11-27 스냅샷) + bid_gold.jsonl, 회사 = it_services(데모랩스)
+- 서비스와 같은 함수(analyze_item)로 판정: 정형 조건 코드 판정 → 원문 + 사내 자료 근거 → 후처리
+- 마감 판정 기준 시각 = 공고 수집 시각(snapshot_at). 지금 시각을 쓰면 마감이 지난 뒤 전부 No-Go가 된다.
+- --no-company-rag: 사내 자료 검색을 끈 비교군 (사내 RAG 효과 측정)
+- 추가 지표: 정형 조건으로 LLM 생략 건수, 사내 근거 인용 수·검증 실패로 제외된 수
+
 사용법:
-  python -m eval.run_analyze --model claude-opus-5-5
-  python -m eval.run_analyze --model claude-sonnet-5-5
+  python -m eval.run_analyze --model claude-opus-5-5                       (지원사업)
+  python -m eval.run_analyze --type bid --model claude-opus-5-5            (입찰, 사내 RAG 켬)
+  python -m eval.run_analyze --type bid --model claude-opus-5-5 --no-company-rag
 """
 from __future__ import annotations
 
@@ -56,10 +63,100 @@ def raw_verdict(raw: dict) -> str:
     return max((r["verdict"] for r in reasons), key=lambda v: _SEV[v], default="확인 필요")
 
 
+BID_FIELDS = ["qualification", "license_required", "sme_limit", "track_record_req", "staff_req", "joint_bid",
+              "required_docs", "contact"]
+
+
+def main_bid(args):
+    from datetime import datetime
+
+    from student.day3.impl.agent import analyze_item
+    from student.day3.impl.analyze import load_profile
+
+    notices = {r["id"]: r for r in load_jsonl(DATA_DIR / "bid_notices.jsonl")}
+    gold = load_jsonl(DATA_DIR / "bid_gold.jsonl")
+    provisional = any(not g.get("reviewed_by_human") for g in gold)
+    prof = load_profile("it_services")
+    rag = not args.no_company_rag
+    tag = args.model.replace("claude-", "").replace("-", "") + ("_rag" if rag else "_norag")
+
+    field_rows, verdict_rows, cost_rows = [], [], []
+    for g in gold:
+        row = notices[g["id"]]
+        item = dict(row["notice"])
+        item["limits"] = row.get("limits") or item.get("limits") or {}
+        now = datetime.fromisoformat(row["snapshot_at"])
+        out = analyze_item(item, prof, use_company_rag=rag, model=args.model, now=now)
+        meta = out.get("meta") or {}
+        fit = out.get("fit") or {}
+        reasons = fit.get("reasons", [])
+        cost_rows.append({"id": g["id"], "status": out.get("status"), "cost_usd": meta.get("cost_usd", 0),
+                          "latency_s": meta.get("latency_s", 0), "cache_hit": meta.get("cache_hit", False),
+                          "input_tokens": meta.get("input_tokens", 0), "output_tokens": meta.get("output_tokens", 0)})
+        gv = (g.get("verdict") or {}).get("verdict")
+        pv = fit.get("verdict", "확인 필요")
+        rv = raw_verdict(out.get("raw")) if out.get("raw") else pv
+        verdict_rows.append({
+            "id": g["id"], "gold": gv, "pred": pv, "pred_raw": rv, "correct": gv == pv,
+            "critical": gv == "불가" and pv == "가능", "critical_raw": gv == "불가" and rv == "가능",
+            "over_hold": gv in ("가능", "불가") and pv == "확인 필요",
+            "hard_rule": out.get("status") == "hard_rule",
+            "downgraded": sum(1 for r in reasons if r.get("original_verdict")),
+            "company_quotes": sum(1 for r in reasons if r.get("company_evidence") and r.get("source") != "api"),
+            "company_quotes_dropped": (out.get("checks") or {}).get("company_quotes_dropped", 0),
+            "company_docs": ", ".join(out.get("company_docs") or []),
+            "key_reason": next((r.get("condition") for r in reasons if r.get("verdict") == pv and pv != "가능"), ""),
+        })
+        if out.get("status") != "hard_rule":   # 정형 조건 No-Go는 원문을 읽지 않으므로 필드 채점 제외
+            for k in BID_FIELDS:
+                pf = (out.get("fields") or {}).get(k) or {}
+                gf = g["fields"][k]
+                field_rows.append({"id": g["id"], "field": k, "outcome": field_outcome(gf, pf.get("value")),
+                                   "gold": gf.get("value"), "key_terms": "/".join(gf.get("key_terms") or []),
+                                   "pred": pf.get("value"), "unverified_dropped": bool(pf.get("unverified"))})
+        print(f"  {g['id']} 정답={gv} → {pv}" + (" (정형 조건)" if out.get("status") == "hard_rule" else ""))
+
+    fdf = save_csv(field_rows, f"bid_{tag}_fields.csv")
+    vdf = save_csv(verdict_rows, f"bid_{tag}_verdicts.csv")
+    cdf = save_csv(cost_rows, f"bid_{tag}_cost.csv")
+    fo = Counter(fdf["outcome"]) if len(fdf) else Counter()
+    llm = cdf[cdf["status"] != "hard_rule"]
+    fresh = llm[~llm["cache_hit"]]
+    summary = {
+        "model": args.model, "company_rag": rag, "provisional": provisional, "notices": len(gold),
+        "field_accuracy": round((fo["정답"] + fo["정답-없음"]) / max(1, len(fdf)), 3),
+        "field_missed": fo["누락"], "field_wrong": fo["오답"], "field_over": fo["과추출"],
+        "verdict_accuracy": round(vdf["correct"].mean(), 3),
+        "critical_errors": int(vdf["critical"].sum()),
+        "critical_errors_without_postprocess": int(vdf["critical_raw"].sum()),
+        "check_needed_ratio": round((vdf["pred"] == "확인 필요").mean(), 3),
+        "over_hold": int(vdf["over_hold"].sum()),
+        "hard_rule_skipped_llm": int(vdf["hard_rule"].sum()),
+        "company_quotes": int(vdf["company_quotes"].sum()),
+        "company_quotes_dropped": int(vdf["company_quotes_dropped"].sum()),
+        "reasons_downgraded": int(vdf["downgraded"].sum()),
+        "cost_per_llm_notice_usd": round(fresh["cost_usd"].mean(), 4) if len(fresh) else None,
+        "latency_median_s": round(fresh["latency_s"].median(), 1) if len(fresh) else None,
+    }
+    save_csv([summary], f"bid_{tag}_summary.csv")
+    import pandas as pd
+    cm = pd.crosstab(vdf["gold"], vdf["pred"]).reindex(index=VERDICTS, columns=VERDICTS, fill_value=0)
+    cm.to_csv(RESULT_DIR / f"bid_{tag}_confusion.csv", encoding="utf-8-sig")
+    print(f"\n== 입찰 판정 평가: {args.model} 사내 RAG={'켬' if rag else '끔'} "
+          f"{'(잠정: 정답 검수 전)' if provisional else ''} ==")
+    for k, v in summary.items():
+        print(f"  {k}: {v}")
+    print("\n판정 혼동행렬 (행=정답, 열=예측)\n", cm.to_string())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="claude-opus-5-5")
+    ap.add_argument("--type", choices=["grant", "bid"], default="grant")
+    ap.add_argument("--no-company-rag", action="store_true")
     args = ap.parse_args()
+    if args.type == "bid":
+        return main_bid(args)
 
     from student.day3.impl.analyze import analyze_notice, fetch_detail, load_profile
 
