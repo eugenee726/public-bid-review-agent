@@ -103,16 +103,20 @@ def check(notice: Dict[str, Any], limits: Dict[str, Any], profile: Dict[str, Any
 
     # ③ 면허·업종 제한
     lic_limits = [_license_name(x) for x in (limits.get("licenses") or [])]
-    owned = profile.get("licenses") or []
+    # 나라장터 입찰참가자격 등록 업종이 있으면 그것을 기준으로 본다 (면허 신고 ≠ 나라장터 업종 등록, decision_log D13)
+    reg = [_license_name(x.split(" (")[0]) for x in (profile.get("g2b_registration") or [])]
+    owned = reg or profile.get("licenses") or []
+    owned_label = "나라장터 등록 업종" if reg else "보유 면허"
     if limits.get("error"):
         add("면허·업종 제한", ", ".join(owned) or "-", "확인 필요", "제한 정보 조회 실패")
     elif lic_limits:
         matched = [l for l in lic_limits if any(_n(o) == _n(l) or _n(o) in _n(l) or _n(l) in _n(o) for o in owned)]
         if not matched:
-            add("면허·업종 제한", ", ".join(owned) or "보유 면허 없음", "불가", " / ".join(lic_limits),
+            add("면허·업종 제한", ", ".join(owned) or f"{owned_label} 없음", "불가", " / ".join(lic_limits),
                 company_evidence=", ".join(owned) or None)
         elif len(matched) == len(lic_limits) or len(lic_limits) == 1:
-            add("면허·업종 제한", ", ".join(matched), "가능", " / ".join(lic_limits), company_evidence=", ".join(matched))
+            add("면허·업종 제한", f"{owned_label}: " + ", ".join(matched), "가능", " / ".join(lic_limits),
+                company_evidence=", ".join(matched))
         else:   # 여러 면허 중 일부만 보유 — 'OR'인지 'AND'인지 API만으로는 알 수 없음
             add("면허·업종 제한 (일부 보유)", ", ".join(matched), "확인 필요", " / ".join(lic_limits),
                 company_evidence=", ".join(matched))

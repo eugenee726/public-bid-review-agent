@@ -47,6 +47,17 @@ class TestHardRules(unittest.TestCase):
         res = H.check(notice(), {**SW, "licenses": ["보안관제전문업체/6526"]}, PROFILE, now=NOW)
         self.assertTrue(res["nogo"])
 
+    def test_g2b_registration_takes_precedence(self):
+        """나라장터 등록 업종이 있으면 그것으로 판정 (면허 신고 ≠ 나라장터 등록, D13)"""
+        prof = {**PROFILE, "g2b_registration": ["소프트웨어사업자(컴퓨터관련서비스사업)/1468 (나라장터 입찰참가자격 등록, 2026-03)"]}
+        res = H.check(notice(), SW, prof, now=NOW)
+        lic = next(r for r in res["reasons"] if r["condition"].startswith("면허"))
+        self.assertEqual(lic["verdict"], "가능")
+        self.assertIn("나라장터 등록 업종", lic["profile_value"])
+        # 등록 업종에 없으면, 면허를 신고했어도 No-Go
+        prof2 = {**PROFILE, "g2b_registration": ["정보통신공사업/0036 (2025-01)"]}
+        self.assertTrue(H.check(notice(), SW, prof2, now=NOW)["nogo"])
+
     def test_license_partial_is_check_needed(self):
         lim = {**SW, "licenses": ["소프트웨어사업자(컴퓨터관련서비스사업)/1468", "정보통신공사업/0036"]}
         res = H.check(notice(), lim, PROFILE, now=NOW)
