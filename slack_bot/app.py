@@ -116,6 +116,15 @@ class Guard:
                 self.seen.popitem(last=False)
             return True
 
+    def first_notice(self, channel: str) -> bool:
+        """허용되지 않은 채널 안내는 채널마다 한 번만"""
+        with self.lock:
+            k = f"notice:{channel}"
+            if k in self.seen:
+                return False
+            self.seen[k] = time.time()
+            return True
+
     def take(self) -> bool:
         """하루 처리 한도 안이면 1 차감하고 True"""
         with self.lock:
@@ -131,7 +140,15 @@ class Guard:
 def handle_message(client, bridge: AgentBridge, guard: Guard, *, channel: str, ts: str,
                    thread_ts: Optional[str], text: str, is_dm: bool) -> Optional[str]:
     """반환: 처리 결과 종류 (테스트·로그용). 처리하지 않으면 None"""
-    if not guard.allowed_channel(channel, is_dm) or not guard.first_time(channel, ts):
+    if not guard.first_time(channel, ts):
+        return None
+    if not guard.allowed_channel(channel, is_dm):
+        # 조용히 무시하면 고장처럼 보인다 (실사용에서 확인) → 멘션에 한해 한 번 안내
+        if "<@" in (text or "") and guard.first_notice(channel):
+            client.chat_postMessage(channel=channel, thread_ts=thread_ts or ts,
+                                    text=f"이 채널은 아직 사용 허용 목록에 없습니다. 관리자가 `.env`의 `SLACK_ALLOWED_CHANNELS`에 "
+                                         f"이 채널 ID(`{channel}`)를 추가하고 봇을 다시 실행하면 답합니다. (비용 관리를 위한 제한)")
+            return "not_allowed"
         return None
     query = strip_mention(text)
     if not query:

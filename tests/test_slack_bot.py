@@ -79,6 +79,11 @@ class TestHandle(unittest.TestCase):
         c, b = client(), FakeBridge({"text": "답", "agent": "x", "report": None})
         g = Guard(["C1"], 1)
         self.assertIsNone(handle_message(c, b, g, channel="C9", ts="1", thread_ts=None, text="hi", is_dm=False))
+        # 허용 안 된 채널에서 멘션하면 한 번만 안내 (채널 ID 포함)
+        self.assertEqual(handle_message(c, b, g, channel="C9", ts="1b", thread_ts=None, text="<@UBOT> hi", is_dm=False), "not_allowed")
+        self.assertIn("C9", c.chat_postMessage.call_args.kwargs["text"])
+        self.assertIsNone(handle_message(c, b, g, channel="C9", ts="1c", thread_ts=None, text="<@UBOT> 또", is_dm=False))
+        c.chat_postMessage.reset_mock()
         self.assertEqual(handle_message(c, b, g, channel="D1", ts="2", thread_ts=None, text="hi", is_dm=True), "text")
         self.assertIsNone(handle_message(c, b, g, channel="D1", ts="2", thread_ts=None, text="hi", is_dm=True))  # 중복
         self.assertEqual(handle_message(c, b, g, channel="D1", ts="3", thread_ts=None, text="또", is_dm=True), "limit")
