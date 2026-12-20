@@ -12,15 +12,19 @@
 
 > 봇은 내 PC에서 실행할 때만 답하는 시연 버전이라, 실제 사용 화면을 캡처로 보여 준다. 회사 정보는 가상 자료다.
 
-**"해당 공고 판정해줘" → No-Go와 원문 근거**
+**① "데이터 분석 관련 입찰 알아봐줘" → 후보 5건 (약 10초, $0)**
 
-<img src="docs/images/01_verdict.png" alt="판정 카드" width="820">
+<img src="docs/images/01_search.png" alt="검색 결과 후보 목록" width="820">
 
-**결재용 Word 검토서 1쪽** — 결재란 · 검토 결과 · 공고 개요 · 의사결정 요청 (A4 세로, 근거 표·준비 사항은 2쪽부터)
+**② "해당 공고 판정해줘" → No-Go와 원문 근거**
 
-<img src="docs/images/02_report_word.png" alt="Word 검토서 1쪽" width="640">
+<img src="docs/images/02_verdict.png" alt="판정 카드" width="820">
 
-검색(후보 5건, 약 10초) → 판정 → 이어 묻기·배경 조사 → 보고서 순서는 [실행](#실행)의 Slack 사용 예 참고.
+**③ 결재용 Word 검토서 1쪽** — 결재란 · 검토 결과 · 공고 개요 · 의사결정 요청 (A4 세로, 근거 표·준비 사항은 2쪽부터)
+
+<img src="docs/images/03_report_word.png" alt="Word 검토서 1쪽" width="640">
+
+이어 묻기(제출 서류·공동수급)와 발주기관 배경 조사는 [실행](#실행)의 Slack 사용 예 참고.
 
 ---
 
