@@ -12,18 +12,15 @@
 
 > 봇은 내 PC에서 실행할 때만 답하는 시연 버전이라, 실제 사용 화면을 캡처로 보여 준다. 회사 정보는 가상 자료다.
 
-<!-- 시연 영상: 1~2분. GitHub 편집 화면에 mp4를 끌어다 놓거나 YouTube 링크로 교체 -->
-**시연 영상**: (준비 중)
+**"해당 공고 판정해줘" → No-Go와 원문 근거**
 
-| ① 검색 → 후보 5건 (약 10초, $0) | ② "해당 공고 판정" → No-Go와 원문 근거 |
-|---|---|
-| ![검색 결과 후보 목록](docs/images/01_search.png) | ![판정 카드](docs/images/02_verdict.png) |
-| **③ "5번 공고 조사해줘" → 발주기관 배경 조사 (출처 포함)** | **④ "보고서로 작성해줘" → Slack 요약 + Word 첨부** |
-| ![공고 배경 웹 조사](docs/images/03_research.png) | ![Slack 보고서 요약과 Word 첨부](docs/images/04_report_slack.png) |
+<img src="docs/images/01_verdict.png" alt="판정 카드" width="820">
 
-**⑤ 결재용 Word 검토서 1쪽** — 결재란 · 검토 결과 · 공고 개요 · 의사결정 요청 (A4 세로, 근거 표·준비 사항은 2쪽부터)
+**결재용 Word 검토서 1쪽** — 결재란 · 검토 결과 · 공고 개요 · 의사결정 요청 (A4 세로, 근거 표·준비 사항은 2쪽부터)
 
-<img src="docs/images/05_report_word.png" alt="Word 검토서 1쪽" width="760">
+<img src="docs/images/02_report_word.png" alt="Word 검토서 1쪽" width="640">
+
+검색(후보 5건, 약 10초) → 판정 → 이어 묻기·배경 조사 → 보고서 순서는 [실행](#실행)의 Slack 사용 예 참고.
 
 ---
 
@@ -108,9 +105,6 @@ python -m eval.run_company_qa --write-gate                                      
 - 채널에서 `@공고검토봇 데이터 품질관리 입찰 찾아줘` → 스레드에 후보 5건 목록
 - 같은 스레드에서 멘션 없이 `2번 자세히` (판정, 여러 건은 `전부 판정해줘`·`1~3번 판정해줘` → 판정 목록) → `거기 공동수급 돼?` · `제출 서류는?` (공고 조항) → `2번 조사해줘` (웹 조사) → `보고서 만들어줘` (Word 검토서) → `슬랙에 올려줘`
 - 회사 자료 질문도 같은 스레드에서: `우리 정보보안기사 몇 명이야?`
-- 인사하면 물을 수 있는 것을 안내한다
-
-  <img src="docs/images/00_guide.png" alt="공고검토봇 안내" width="420">
 - 봇에게 DM으로 물어도 된다. 내 PC에서 실행 중일 때만 답한다 (Socket Mode, 서버 불필요)
 - Slack 앱 설정: Socket Mode 켜기 + App-Level Token(`connections:write`) · Bot 권한 `app_mentions:read`, `chat:write`, `files:write`, `channels:history`, `im:history` · 이벤트 `app_mention`, `message.channels`, `message.im` · App Home의 Messages 탭 켜기 · 봇을 채널에 초대
 
