@@ -4,7 +4,7 @@
 > 나라장터 입찰·정부 지원사업 공고를 자사 자격·실적과 대조해 **Go / 조건부 Go / No-Go**를 근거와 함께 판정하고,
 > Word 검토서와 Slack으로 공유한다. **최종 결정은 사람이 한다.**
 
-**사용 방식**: 팀 Slack 채널에서 `@공고검토봇`에게 묻는 챗봇, 또는 개발용 웹 화면(ADK web).
+**사용 방식**: 팀 Slack 채널에서 `@공고검토봇`에게 묻는 챗봇.
 
 프로젝트 보고서 [docs/report.md](docs/report.md) · 기획서 [docs/proposal.md](docs/proposal.md) · 설계 문서 [흐름도](docs/01_flowchart.md) · [시퀀스](docs/02_sequence.md) · [파이프라인](docs/03_pipeline.md) · [규칙 정책](docs/04_rules_policy.md) · 평가 결과 [docs/evaluation.md](docs/evaluation.md) · 설계 판단 기록 [docs/decision_log.md](docs/decision_log.md)
 
@@ -103,7 +103,7 @@ python -m agents.doc_qa.index --paths data/raw/company --index_dir indices/doc_q
 python -m eval.run_company_qa --write-gate                                          # 인덱스 기준값 보정 (임베딩만, 약 $0)
 ```
 
-**① Slack 챗봇 (업무에서 쓰는 방식)** — `python -m slack_bot.app`
+**Slack 챗봇** — `python -m slack_bot.app`
 - 채널에서 `@공고검토봇 데이터 품질관리 입찰 찾아줘` → 스레드에 후보 5건 목록
 - 같은 스레드에서 멘션 없이 `2번 자세히` (판정, 여러 건은 `전부 판정해줘`·`1~3번 판정해줘` → 판정 목록) → `거기 공동수급 돼?` · `제출 서류는?` (공고 조항) → `2번 조사해줘` (웹 조사) → `보고서 만들어줘` (Word 검토서) → `슬랙에 올려줘`
 - 회사 자료 질문도 같은 스레드에서: `우리 정보보안기사 몇 명이야?`
@@ -112,8 +112,6 @@ python -m eval.run_company_qa --write-gate                                      
   <img src="docs/images/bot_guide.png" alt="공고검토봇 안내" width="420">
 - 봇에게 DM으로 물어도 된다. 내 PC에서 실행 중일 때만 답한다 (Socket Mode, 서버 불필요)
 - Slack 앱 설정: Socket Mode 켜기 + App-Level Token(`connections:write`) · Bot 권한 `app_mentions:read`, `chat:write`, `files:write`, `channels:history`, `im:history` · 이벤트 `app_mention`, `message.channels`, `message.im` · App Home의 Messages 탭 켜기 · 봇을 채널에 초대
-
-**② 개발용 웹 화면** — `adk web orchestrator` (또는 `python -m google.adk.cli web orchestrator`) → 브라우저에서 `bid_review_orchestrator` 선택. 어느 에이전트가 답했는지 보인다.
 
 테스트: `python -m unittest discover tests` (125개, API 호출 없음)
 
