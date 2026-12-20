@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import agents.common.llm  # noqa: F401  (.env 로드)
-from agents.notice_review.impl.analyze import _norm, fetch_bid_detail, fetch_detail, load_criteria, load_profile
+from agents.notice_review.analyze import _norm, fetch_bid_detail, fetch_detail, load_criteria, load_profile
 
 REVIEW_MODEL = os.getenv("REVIEW_MODEL", "gpt-6.2-astra")
 JUDGE_MODEL = os.getenv("REVIEW_JUDGE_MODEL", "gpt-6.2-sol")
@@ -168,7 +168,7 @@ def bid_schema(criteria):
 
 
 def review_bid(row, criteria, profile, corpus):
-    from agents.notice_review.impl.hard_rules import structured_info
+    from agents.notice_review.hard_rules import structured_info
 
     notice = row["notice"]
     detail = fetch_bid_detail(notice)

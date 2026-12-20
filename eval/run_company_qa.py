@@ -29,9 +29,9 @@ import numpy as np
 
 import agents.common.llm  # noqa: F401  (.env)
 from eval.common import DATA_DIR, ROOT, load_jsonl, save_csv
-from agents.common.schemas import DocQAPlan
-from agents.doc_qa.impl.embeddings import Embeddings
-from agents.doc_qa.impl.rag import DocRetriever
+from agents.doc_qa.rag import DocQAPlan
+from agents.doc_qa.rag import Embeddings
+from agents.doc_qa.rag import DocRetriever
 
 
 def _n(s: str) -> str:
@@ -124,7 +124,7 @@ def main():
 
     if a.generate:
         # 끝단 확인: 게이트 + 답변 생성까지 실제로 돌려, 답 없는 질문을 '근거 없음'으로 거절하는지 본다
-        from agents.doc_qa.impl.rag import NO_EVIDENCE, with_index_gate
+        from agents.doc_qa.rag import NO_EVIDENCE, with_index_gate
         gplan = with_index_gate(DocQAPlan(index_dir=a.index))
         qs = {q["id"]: q for q in load_jsonl(DATA_DIR / "company_qa.jsonl")}
         out = []

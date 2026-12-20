@@ -25,11 +25,11 @@
 | 무엇 | 파일 |
 |---|---|
 | 회사 정보 / 판정 기준 | `config/profiles/it_services.json`, `config/criteria/bid.json` (방침 A 반영) |
-| 코드 판정 | `agents/notice_review/impl/hard_rules.py` |
-| AI 판정·후처리 | `agents/notice_review/impl/analyze.py` |
-| 나라장터 수집 | `agents/notice_review/impl/pps_api.py` |
-| 검토서 / Word / Slack | `agents/common/writer.py`, `docx_report.py`, `slack.py` |
-| 라우팅 프롬프트 | `apps/bid_review/prompts.py` (v1~v4 보존, 현재 v4) |
+| 코드 판정 | `agents/notice_review/hard_rules.py` |
+| AI 판정·후처리 | `agents/notice_review/analyze.py` |
+| 나라장터 수집 | `agents/notice_review/pps_api.py` |
+| 검토서 / Word / Slack | `agents/common/report.py`, `docx_report.py`, `slack.py` |
+| 라우팅 프롬프트 | `orchestrator/bid_review_orchestrator/prompts.py` (v1~v4 보존, 현재 v4) |
 | 평가 | `eval/run_analyze.py`(입찰 모드 추가), `eval/run_routing.py`, `eval/review_by_model.py`(OpenAI 교차 검수) |
 | 기획 문서 | `docs/ax_proposal.md`, `decision_log.md`(D1~D13), `risk_and_governance.md`, `pilot_plan.md`, `PORTFOLIO_DRAFT.md` |
 

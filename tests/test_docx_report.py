@@ -8,8 +8,8 @@ from datetime import date
 from docx import Document
 from docx.oxml.ns import qn
 
-from agents.common.docx_report import render_docx
-from agents.common.writer import build_report_model, render_notice_report, render_slack_summary
+from agents.common.report import render_docx
+from agents.common.report import build_report_model, render_notice_report, render_slack_summary
 
 LABELS = {"가능": "Go", "확인 필요": "조건부 Go", "불가": "No-Go"}
 TAX = {"condition": "조세포탈 등 유죄판결 확정 후 2년 미경과자 제외", "profile_value": "-", "verdict": "확인 필요",

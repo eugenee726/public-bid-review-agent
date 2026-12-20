@@ -33,7 +33,7 @@
 - **실측으로 바꾼 결정**: Claude web_fetch를 기본 수집기로 계획했으나 기업마당이 거부(`url_not_allowed`)하고 실패해도 1회 약 $0.02 → 직접 요청 우선, web_fetch는 보조
 - **100%를 의심하기**: 1차 라우팅 평가 100%는 도메인이 갈라진 쉬운 세트였음을 확인하고, 경계 질문·멀티턴·되묻기를 넣은 세트로 다시 측정
 
-### 데모 시나리오 (`adk web apps`) — 실제 출력 예: [docs/sample_report.md](docs/sample_report.md)
+### 데모 시나리오 (`adk web orchestrator`) — 실제 출력 예: [docs/sample_report.md](docs/sample_report.md)
 1. `AI 바우처 관련 공고 찾아줘` → **NoticeReview**: 상위 3건 분석 보고서 (판정·근거 인용·서류 체크리스트·원문 상태)
 2. `1번 공고 민간매칭 비율은?` → **DocQA**: 보고서의 1번 공고 원문에서 인용 답변 (원문에 없으면 "확인되지 않음")
 3. `NIPA 내년 예산 늘었다던데 사실이야?` → **MarketTrend**: 기관 동향
@@ -154,7 +154,7 @@ python -m eval.make_report
 
 ```
 Industry-tailored-Agents/
-├── apps/bid_review/          # 오케스트레이터 (agent.py, prompts.py: v1/v2/v3)
+├── orchestrator/bid_review_orchestrator/          # 오케스트레이터 (agent.py, prompts.py: v1/v2/v3)
 ├── config/profiles/        # 회사 프로필 (데모용 가상 회사 2종) — 산업 맞춤의 단위
 ├── docs/                   # AX 기획서, 설계 판단 기록, 리스크·거버넌스, 파일럿 계획, 효과 측정 템플릿
 ├── student/                # 서브에이전트 (교육 과정 미니프로젝트의 MarketTrend~3 구조 유지)
@@ -194,9 +194,9 @@ SLACK_WEBHOOK_URL=...         # 선택: 보고서 공유
 ```bash
 # RAG 인덱스 구축 (최초 1회) — data/raw/에 위 출처의 PDF를 넣은 뒤. 운영 설정: 500자 청크 / 100자 겹침
 # 실험용 인덱스(exp_A, exp_B)는 run_retrieval.py 실행 시 없으면 자동 생성
-python -c "from agents.doc_qa.impl.build_index import build_index; build_index(['data/raw'], 'indices/doc_qa', chunk_size=500, chunk_overlap=100)"
+python -c "from agents.doc_qa.index import build_index; build_index(['data/raw'], 'indices/doc_qa', chunk_size=500, chunk_overlap=100)"
 
-adk web apps              # http://localhost:8000
+adk web orchestrator              # http://localhost:8000
 ```
 
 ---

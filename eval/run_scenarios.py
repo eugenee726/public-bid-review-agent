@@ -111,7 +111,7 @@ def main():
     a = ap.parse_args()
     ids = [x for x in a.ids.split(",") if x]
 
-    from apps.bid_review.agent import root_agent
+    from orchestrator.bid_review_orchestrator.agent import root_agent
     slack_calls = _dry_run_slack()
     scs = [s for s in load_jsonl(DATA_DIR / "scenarios.jsonl") if not ids or s["id"] in ids]
     turns = []

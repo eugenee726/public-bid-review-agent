@@ -48,8 +48,8 @@ def wilson(k: int, n: int, z: float = 1.96):
 def _build_agent(prompt_version: str, model: str | None = None):
     from google.genai import types
     from google.adk.models.llm_response import LlmResponse
-    from apps.bid_review import prompts
-    from apps.bid_review.agent import root_agent
+    from orchestrator.bid_review_orchestrator import prompts
+    from orchestrator.bid_review_orchestrator.agent import root_agent
 
     v = prompt_version.upper()
     root_agent.instruction = getattr(prompts, f"ORCHESTRATOR_PROMPT_{v}")

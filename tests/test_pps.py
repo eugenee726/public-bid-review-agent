@@ -5,8 +5,8 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from agents.notice_review.impl import pps_api as P
-from agents.notice_review.impl.agent import notice_scope
+from agents.notice_review import pps_api as P
+from agents.notice_review.search import notice_scope
 
 
 def _resp(json_body, status=200):

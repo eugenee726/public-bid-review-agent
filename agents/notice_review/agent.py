@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 NoticeReview: 정부사업 공고 에이전트 (탐색 → 상위 N건 분석 → 보고서 → 요청 시 Slack 공유)
-- 질의를 받아 NoticeReview 본체(impl/agent.py)의 NoticeFinder.handle 호출
-- 검토서 모델(writer.build_report_model) 하나로 화면(.md)·Word(.docx)·Slack 요약을 만든다 → 판정·숫자가 어긋나지 않음
+- 질의를 받아 search.py의 NoticeFinder.handle 호출 (수집 → 코드 판정 → AI 판정)
+- 검토서 모델(report.build_report_model) 하나로 화면(.md)·Word(.docx)·Slack 요약을 만든다 → 판정·숫자가 어긋나지 않음
 - 파일 저장(.md + .docx) → session state 저장 → LlmResponse 반환
 - "슬랙으로 보내줘" 같은 요청이면 검색하지 않고 마지막 검토서를 공유 (요약 메시지 + .docx 첨부)
 """
@@ -18,15 +18,15 @@ from google.adk.agents.callback_context import CallbackContext
 from agents.common.llm import adk_model
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
-from agents.common.adk_utils import user_query
+from agents.common.util import user_query
 
 # NoticeReview 본체
-from agents.notice_review.impl.agent import NoticeFinder
+from agents.notice_review.search import NoticeFinder
 # 공용 렌더/저장/스키마
-from agents.common.fs_utils import save_markdown, PROCESSED_DIR
-from agents.common.writer import (render_notice_list, render_notice_report, compose_envelope, build_report_model,
+from agents.common.util import save_markdown, PROCESSED_DIR
+from agents.common.report import (render_notice_list, render_notice_report, compose_envelope, build_report_model,
                                    render_slack_summary)
-from agents.common.schemas import NoticePlan
+from agents.notice_review.search import NoticePlan
 from agents.common.slack import share_report
 
 
@@ -113,7 +113,7 @@ def before_model_callback(
         docx_path, docx_note = None, ""
         if model and model["cards"]:
             try:   # Word 파일 실패가 검토서 응답을 막지 않도록
-                from agents.common.docx_report import render_docx
+                from agents.common.report import render_docx
                 docx_path = render_docx(model, Path(saved).with_suffix(".docx"))
                 docx_note = f"\n> Word 검토서: `{docx_path}`"
             except Exception as e:

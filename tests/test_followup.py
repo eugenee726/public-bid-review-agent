@@ -2,7 +2,7 @@
 """DocQA 후속 질문의 지시어 해소 테스트 (API 호출 없음)"""
 import unittest
 
-from agents.doc_qa.notice_followup import resolve_notice
+from agents.doc_qa.followup import resolve_notice
 
 N = [{"rank": 1, "title": "A 공고"}, {"rank": 2, "title": "B 공고"}, {"rank": 3, "title": "C 공고"}]
 

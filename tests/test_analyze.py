@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from agents.notice_review.impl import analyze as A
+from agents.notice_review import analyze as A
 
 SOURCE = """
 □ (신청자격) 공고일 기준 창업 7년 이내의 중소기업

@@ -70,8 +70,8 @@ BID_FIELDS = ["qualification", "license_required", "sme_limit", "track_record_re
 def main_bid(args):
     from datetime import datetime
 
-    from agents.notice_review.impl.agent import analyze_item
-    from agents.notice_review.impl.analyze import load_profile
+    from agents.notice_review.search import analyze_item
+    from agents.notice_review.analyze import load_profile
 
     notices = {r["id"]: r for r in load_jsonl(DATA_DIR / "bid_notices.jsonl")}
     gold = load_jsonl(DATA_DIR / "bid_gold.jsonl")
@@ -164,7 +164,7 @@ def main():
     if args.type == "bid":
         return main_bid(args)
 
-    from agents.notice_review.impl.analyze import analyze_notice, fetch_detail, load_profile
+    from agents.notice_review.analyze import analyze_notice, fetch_detail, load_profile
 
     gold = load_jsonl(DATA_DIR / "analyze_gold.jsonl")
     provisional = any(not g.get("reviewed_by_human") for g in gold)

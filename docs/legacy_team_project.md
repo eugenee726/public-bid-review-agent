@@ -39,7 +39,7 @@ root_agent (오케스트레이터, 키워드 규칙 기반 라우팅 프롬프�
 ## 이름 대응 (예전 → 현재)
 | 예전 | 현재 |
 |---|---|
-| `apps/root_app` · Industry_Tailored_Orchestrator | `apps/bid_review` · BidReviewOrchestrator |
+| `apps/root_app` · Industry_Tailored_Orchestrator | `orchestrator/bid_review_orchestrator` · BidReviewOrchestrator |
 | `student/day3` · Day3GovAgent | `agents/notice_review` · NoticeReviewAgent |
 | `student/day2` · Day2RagAgent | `agents/doc_qa` · DocQAAgent |
 | `student/day1` · Day1WebAgent | `agents/market_trend` · MarketTrendAgent |

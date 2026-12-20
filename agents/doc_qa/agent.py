@@ -15,13 +15,13 @@ from google.adk.agents.callback_context import CallbackContext
 from agents.common.llm import adk_model
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
-from agents.common.adk_utils import user_query
+from agents.common.util import user_query
 
-from agents.doc_qa.impl.rag import DocRetriever
-from agents.common.writer import render_doc_qa, render_enveloped, compose_envelope
-from agents.doc_qa.notice_followup import resolve_notice, answer_from_notice, render_followup
-from agents.common.schemas import DocQAPlan
-from agents.common.fs_utils import save_markdown
+from agents.doc_qa.rag import DocRetriever
+from agents.common.report import render_doc_qa, render_enveloped, compose_envelope
+from agents.doc_qa.followup import resolve_notice, answer_from_notice, render_followup
+from agents.doc_qa.rag import DocQAPlan
+from agents.common.util import save_markdown
 
 
 MODEL = adk_model()  # Claude Sonnet 5.5 (agents/common/llm.py)
