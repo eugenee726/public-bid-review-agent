@@ -1,0 +1,5 @@
+﻿label,precision,recall,f1,support
+MarketTrendAgent,1.0,1.0,1.0,17
+DocQAAgent,1.0,1.0,1.0,20
+NoticeReviewAgent,1.0,1.0,1.0,18
+CLARIFY,1.0,1.0,1.0,5

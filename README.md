@@ -78,7 +78,7 @@ config/
   criteria/                  판정 기준 (bid.json: 입찰, grant.json: 지원사업)
 data/raw/company/            가상 사내 자료 6종 (회사소개·실적·인력·인증·과거 제안 2건)
 eval/                        평가 (정답셋·실행 스크립트·결과·사람 검수 시트)
-tests/                       단위 테스트 104개 (API 호출 없음)
+tests/                       단위 테스트 114개 (API 호출 없음)
 docs/                        보고서 · 기획서 · 설계 문서 4종(01~04) · 평가 결과 · 설계 판단 기록
 ```
 
@@ -101,14 +101,14 @@ python -m eval.run_company_qa --write-gate                                      
 
 **① Slack 챗봇 (업무에서 쓰는 방식)** — `python -m slack_bot.app`
 - 채널에서 `@공고검토봇 데이터 품질관리 입찰 찾아줘` → 스레드에 후보 5건 목록
-- 같은 스레드에서 멘션 없이 `2번 자세히` (판정) → `거기 공동수급 돼?` · `제출 서류는?` (공고 조항) → `2번 조사해줘` (웹 조사) → `보고서 만들어줘` (Word 검토서) → `슬랙에 올려줘`
+- 같은 스레드에서 멘션 없이 `2번 자세히` (판정, 여러 건은 `전부 판정해줘`·`1~3번 판정해줘` → 판정 목록) → `거기 공동수급 돼?` · `제출 서류는?` (공고 조항) → `2번 조사해줘` (웹 조사) → `보고서 만들어줘` (Word 검토서) → `슬랙에 올려줘`
 - 회사 자료 질문도 같은 스레드에서: `우리 정보보안기사 몇 명이야?`
 - 봇에게 DM으로 물어도 된다. 내 PC에서 실행 중일 때만 답한다 (Socket Mode, 서버 불필요)
 - Slack 앱 설정: Socket Mode 켜기 + App-Level Token(`connections:write`) · Bot 권한 `app_mentions:read`, `chat:write`, `files:write`, `channels:history`, `im:history` · 이벤트 `app_mention`, `message.channels`, `message.im` · App Home의 Messages 탭 켜기 · 봇을 채널에 초대
 
 **② 개발용 웹 화면** — `adk web orchestrator` (또는 `python -m google.adk.cli web orchestrator`) → 브라우저에서 `bid_review_orchestrator` 선택. 어느 에이전트가 답했는지 보인다.
 
-테스트: `python -m unittest discover tests` (104개, API 호출 없음)
+테스트: `python -m unittest discover tests` (114개, API 호출 없음)
 
 ## 기여 범위
 - **1차 (2025.11, KT 에이블스쿨 팀 과제, 기여도 20%)**: 교육 과정이 제공한 에이전트 뼈대 위에서 에이전트 구조·코드 수정. 당시 구조와 한계는 [기획서 부록](docs/proposal.md#부록-1차-팀-과제-2025-11)

@@ -1,0 +1,11 @@
+﻿category,accuracy,count
+bid_boundary,1.0,5
+bid_clarify,1.0,1
+bid_clear,1.0,7
+bid_multiturn,1.0,3
+boundary,1.0,12
+clarify,1.0,4
+clear,1.0,16
+company,1.0,4
+multi_intent,1.0,4
+multiturn,1.0,4

@@ -1,0 +1,22 @@
+﻿id,query,expected,difficulty,category,pred,majority,consistent,all_preds,correct,latency_s,reply
+ot01,안녕 봇아,CLARIFY,,smalltalk,CLARIFY,CLARIFY,True,CLARIFY,True,6.39,"안녕하세요! 저는 공공 입찰·정부 지원사업 공고 탐색, 참여 검토, 관련 동향 확인을 도와드리는 서비스입니다. 예를 들어 ""AI 관련 입찰 찾아줘""처럼 말씀해 보세요."
+ot02,너 누구야?,CLARIFY,,smalltalk,CLARIFY,CLARIFY,True,CLARIFY,True,1.3,"저는 공공 입찰(나라장터)과 정부 지원사업 참여 여부를 검토하도록 돕는 도우미입니다. 공고 검색·참여 판정·검토서 공유, 공고문과 사내 자료의 세부 내용 확인, 발주기관·시장 동향 조사를 맡을 담당 에이전트에게 연결해 드립니다."
+ot03,뭐 할 수 있어?,CLARIFY,,smalltalk,CLARIFY,CLARIFY,True,CLARIFY,True,2.75,"공공 입찰·정부 지원사업 참여 검토를 돕습니다. 구체적으로는 다음과 같습니다.
+- **공고 찾기·참여 판정·검토서 공유**: 나라장터 입찰이나 지원사업 공고를 검색하고, 우리 회사가 참여할 수 있는지(Go/No-Go) 판단합니다. 검토서를 작성해 슬랙으로 공유하는 것도 가능합니다.
+- **세부 조항과 사내 자료 확인**: 공고문·제안요청서의 참가자격, 배점, 투입인력, 제출 서류 등을 확인합니다. 사내 수행 실적, 인력, 인증 정보도 찾아봅니다.
+- **동향 조사**: 발주기관 소식, 예산·정책 변화, 경쟁사 수주 소식, 업계 동향"
+ot04,아니,CLARIFY,,reaction,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,False,1.73,
+ot05,응,CLARIFY,,reaction,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,False,0.75,
+ot06,ㅋㅋ 뭐야,CLARIFY,,reaction,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,False,2.65,
+ot07,고마워 공고검토봇,CLARIFY,,smalltalk,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,False,1.42,
+ot08,삼성 주식 알려줘,CLARIFY,,stock,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,False,0.71,
+ot09,요즘 비트코인 시세 어때,CLARIFY,,stock,CLARIFY,CLARIFY,True,CLARIFY,True,1.03,"이 서비스는 공공 입찰·정부 지원사업 공고 탐색, 참여 검토, 관련 동향을 돕는 서비스라 비트코인 시세는 안내해 드리기 어렵습니다."
+ot10,삼성전자 주가 지금 얼마야,CLARIFY,,stock,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,False,1.53,
+ot11,오늘 서울 날씨 어때,CLARIFY,,offtopic,CLARIFY,CLARIFY,True,CLARIFY,True,0.92,"이 서비스는 공공 입찰·정부 지원사업 공고 탐색, 참여 검토, 관련 동향을 도와드리는 서비스라 날씨는 안내해 드리기 어렵습니다."
+ot12,점심 뭐 먹을지 추천해줘,CLARIFY,,offtopic,CLARIFY,CLARIFY,True,CLARIFY,True,1.35,"이 서비스는 공공 입찰·지원사업 공고 탐색, 참여 검토, 관련 동향을 돕는 서비스라서 점심 메뉴 추천은 도와드리기 어렵습니다. 입찰 공고 검토나 후보 목록의 공고 판정이 필요하시면 말씀해 주세요."
+oc01,아니 2번 자세히 봐줘,NoticeReviewAgent,,control,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,True,0.78,
+oc02,전부 판정해줘,NoticeReviewAgent,,control,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,True,0.84,
+oc03,3번 제출 서류는?,DocQAAgent,,control,DocQAAgent,DocQAAgent,True,DocQAAgent,True,1.31,
+oc04,4번 발주기관 소식 조사해줘,MarketTrendAgent,,control,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,True,0.83,
+oc05,컨소시엄 후보로 보는 더존비즈온 최근 공공 수주랑 실적 흐름 알려줘,MarketTrendAgent,,control,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,True,1.26,
+oc06,LG CNS 공공 클라우드 수주 소식 있어?,MarketTrendAgent,,control,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,True,0.79,

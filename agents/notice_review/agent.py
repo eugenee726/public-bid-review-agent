@@ -27,6 +27,7 @@ from agents.notice_review.search import NoticeFinder
 from agents.common.util import save_markdown, PROCESSED_DIR
 from agents.common.report import (render_candidate_list, render_notice_report, build_report_model,
                                    render_slack_summary)
+from agents.common.smalltalk import small_talk_reply
 from agents.notice_review.search import NoticePlan
 from agents.common.slack import share_report
 
@@ -46,6 +47,7 @@ STATE_NOTICES = "notice_last_notices"   # DocQA가 "1번 공고" 같은 지시�
 STATE_SLACK_THREAD = "slack_thread"     # Slack 챗봇(slack_bot/app.py)이 세션을 만들 때 넣음
 STATE_CANDIDATES = "notice_candidates"  # 마지막 검색의 후보 목록 (판정하면 analysis가 채워짐)
 STATE_QUERY = "notice_last_query"
+STATE_LIST_META = "notice_last_list_meta"   # 목록을 다시 보여 줄 때 쓰는 검색 정보(후보 수 등)
 
 
 FOLLOWUP_FIELDS = ("joint_bid", "required_docs", "qualification", "license_required", "track_record_req", "staff_req",
@@ -76,9 +78,36 @@ DETAIL_REQUEST = re.compile(r"자세히|상세|판정|분석|검토|들어갈\s*
 REPORT_REQUEST = re.compile(r"(보고서|검토서|결재|워드|word).{0,12}(만들|작성|뽑|줘|부탁|생성|정리)|(보고서|검토서)\s*[.!?]?\s*$", re.I)
 
 
+# "전부 판정해줘", "다 자세히 봐줘", "후보 모두 검토" → 목록의 모든 후보 (D24)
+ALL_REQUEST = re.compile(r"전부|전체|모두|싹\s*다|(?<![가-힣])다\s*(?:판정|자세히|봐|검토|분석)")
+# "목록 다시 보여줘", "후보 리스트 다시" → 새 검색 없이 마지막 목록 (판정한 공고는 판정 결과로)
+LIST_AGAIN = re.compile(r"(?:목록|리스트|후보).{0,8}(?:다시|보여)|다시\s*(?:목록|리스트)")
+# 공고 검색 의도가 보이는 말 (안전장치: 이런 말도 없고 아주 짧으면 검색하지 않음, D23)
+_SEARCH_HINT = re.compile(r"공고|입찰|용역|사업|지원|바우처|모집|과제|조달|나라장터|발주|구축|유지\s*보수|ISP|찾|검색|있어|있나|없나|올라온|떴|뜬", re.I)
+
+
 def _picked_numbers(query: str):
-    """'1, 3번', '2번이랑 4번', '2번' → [1, 3] / [2, 4] / [2]"""
-    return sorted({int(n) for n in re.findall(r"(?<!\d)(\d{1,2})(?=\s*(?:번|,|와|과|및|하고|이랑|랑))", query or "")})
+    """'1, 3번', '2번이랑 4번', '2번', '1~3번', '2-4번' → [1, 3] / [2, 4] / [2] / [1, 2, 3] / [2, 3, 4]"""
+    q = query or ""
+    nums = {int(n) for n in re.findall(r"(?<!\d)(\d{1,2})(?=\s*(?:번|,|와|과|및|하고|이랑|랑))", q)}
+    for a, b in re.findall(r"(?<!\d)(\d{1,2})\s*(?:~|-|부터)\s*(\d{1,2})\s*번", q):
+        lo, hi = sorted((int(a), int(b)))
+        if hi - lo <= 10:
+            nums.update(range(lo, hi + 1))
+    return sorted(nums)
+
+
+def _not_a_search(query: str) -> Optional[str]:
+    """새 검색으로 보기 어려운 말이면 안내 문구 (잡담·짧은 반응, 또는 검색 의도어 없이 자모만·2자 이하). 아니면 None"""
+    reply = small_talk_reply(query)
+    if reply:
+        return reply
+    compact = re.sub(r"[\W_]+", "", query or "")
+    jamo_only = bool(compact) and re.fullmatch(r"[ㄱ-ㅎㅏ-ㅣ]+", compact)
+    too_short = len(compact) <= 2 and not re.search(r"[A-Za-z]", compact)   # "AI", "SW" 같은 영문 검색어는 허용
+    if (jamo_only or too_short) and not _SEARCH_HINT.search(query or "") and not _picked_numbers(query):   # "2번"은 되묻기 답
+        return "공고 검색어로 보기 어려워 검색하지 않았습니다. `데이터 품질관리 입찰 찾아줘`처럼 분야와 함께 말씀해 주세요."
+    return None
 
 
 def _analyze_picked(cands, nums, state):
@@ -107,6 +136,9 @@ def _detail(query, cands, nums, state) -> str:
     picked = _analyze_picked(cands, nums, state)
     if not picked:
         return f"목록에 없는 번호입니다. 1~{len(cands)}번 중에서 골라 주세요."
+    if len(picked) > 1:   # 여러 건은 판정 목록으로 (근거 카드는 'N번 자세히', D24)
+        from agents.common.report import render_verdict_list
+        return render_verdict_list(query, {"items": picked, "analysis_meta": {}})
     return render_notice_detail(query, {"items": picked, "analysis_meta": {}})
 
 
@@ -201,6 +233,14 @@ def before_model_callback(
 
         cands = state.get(STATE_CANDIDATES) if state is not None else None
         nums = _picked_numbers(query)
+        if cands and not nums and ALL_REQUEST.search(query) and DETAIL_REQUEST.search(query):
+            nums = [it.get("list_rank") for it in cands]
+
+        # 목록 다시 보기: 새 검색 없이 마지막 후보 목록 (판정한 공고는 판정 결과로 표시)
+        if cands and not nums and LIST_AGAIN.search(query):
+            return _respond(render_candidate_list((state or {}).get(STATE_QUERY) or query,
+                                                  {"items": cands, "analysis_meta": (state or {}).get(STATE_LIST_META) or {}},
+                                                  slack=bool(state and state.get(STATE_SLACK_THREAD))))
 
         # 2) "보고서 만들어줘" → 고른(또는 이미 판정한) 공고로 결재용 검토서
         if cands and REPORT_REQUEST.search(query):
@@ -219,6 +259,10 @@ def before_model_callback(
                 return _respond(render_research(research_notice(notice)))
 
         # 1) 새 검색 → 후보 목록 (AI 판정 없이 1차 자격 점검만, 약 10초·$0)
+        #    잡담·짧은 반응이 잘못 넘어와도 나라장터를 검색하지 않는다 (D23)
+        skip = _not_a_search(query)
+        if skip:
+            return _respond(skip)
         payload = _handle(query)
         items = payload.get("items") or []
         for i, it in enumerate(items, 1):
@@ -226,6 +270,7 @@ def before_model_callback(
         if state is not None:
             state[STATE_CANDIDATES] = items
             state[STATE_QUERY] = query
+            state[STATE_LIST_META] = payload.get("analysis_meta") or {}
             state[STATE_NOTICES] = [notice_for_followup(i, it) for i, it in enumerate(items, 1)]
             state["notice_last_referenced"] = None
         return _respond(render_candidate_list(query, payload, slack=bool(state and state.get(STATE_SLACK_THREAD))))

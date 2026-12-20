@@ -382,7 +382,14 @@ def _card_view(c: Dict[str, Any]) -> Dict[str, Any]:
             if f.get(key):
                 prep.append((label, clean_quote(f[key], 160)))
     met = [clean_quote(r.get("condition"), 22) for r in reasons if r.get("verdict") == "가능"]
-    one_line = deciding[0]["condition"] if deciding else "주요 참가 자격 모두 충족"
+    if deciding:
+        one_line = deciding[0]["condition"]
+    elif c["verdict"] == "가능":
+        one_line = "주요 참가 자격 모두 충족"
+    elif any(x.startswith(("원문 확보 실패", "분석 실패")) for x in c["status"]):
+        one_line = "공고 원문을 읽지 못해 판정 보류"   # 조건 판정이 없는데 '모두 충족'으로 보이지 않게
+    else:
+        one_line = "판정 근거 부족 — 원문 확인 필요"
     if deciding and deciding[0]["ours"] and c["verdict"] == "불가":
         one_line += f" (당사: {deciding[0]['ours']})"
     return {"deciding": deciding, "todo": todo[:5], "alt": alt[:1], "prep": prep, "met": met, "one_line": one_line}
@@ -505,7 +512,14 @@ def _cand_line_info(it: Dict[str, Any]) -> Dict[str, Any]:
     scr = it.get("screen") or {}
     bad = [r for r in scr.get("reasons", []) if r.get("verdict") == "불가"]
     chk = [r for r in scr.get("reasons", []) if r.get("verdict") == "확인 필요"]
-    if bad:
+    a = it.get("analysis") or {}
+    if a.get("fit"):   # 이미 판정한 공고는 1차 점검 대신 판정 결과 (D24)
+        fit = a["fit"]
+        v = fit.get("verdict", "확인 필요")
+        why = "주요 참가 자격 모두 충족" if v == "가능" else _key_reason(fit)   # 판정 목록과 같은 문구
+        status = f"{verdict_text(v, a.get('labels'))} · {_clip(why, 40)}"
+        bad = bad or ([fit] if v == "불가" else [])
+    elif bad:
         status = f"❌ 1차 탈락: {bad[0]['condition']}" + (f" ({clean_quote(bad[0].get('profile_value'), 30)})" if bad[0].get("profile_value") else "")
     elif chk:
         status = f"⚠️ 1차 확인 필요: {chk[0]['condition']}"
@@ -542,10 +556,36 @@ def render_candidate_list(query: str, payload: Dict[str, Any], slack: bool = Fal
             L.append(f"    지원사업 · 마감 {it.get('close_date') or '확인 필요'} · 출처 {it.get('source') or '-'}")
         L.append("")
     L.append("💬 \"2번 자세히\" → 실적·인력·기업 규모 조건까지 보고 Go/No-Go 판정 (약 45초)")
+    L.append("    \"전부 판정해줘\" · \"1~3번 판정해줘\" → 고른 후보 모두 Go/No-Go 목록 (5건 약 1.5분, 1차 탈락 공고는 AI 생략)")
     L.append("    \"1, 2번 보고서 만들어줘\" → 결재용 Word 검토서")
     L.append("    \"2번 조사해줘\" → 발주기관 소식·이전 사업 웹 조사 (출처 포함)")
     L.append("_✅는 지역·면허·마감만 본 1차 점검입니다. 참여 가능 여부는 '자세히'에서 판정합니다._" if slack else
              "<sub>✅는 지역·면허·마감만 본 1차 점검입니다. 참여 가능 여부는 '자세히'에서 판정합니다.</sub>")
+    return "\n".join(L)
+
+
+def render_verdict_list(query: str, payload: Dict[str, Any], today=None) -> str:
+    """② 여러 공고를 한 번에 판정했을 때: 공고마다 판정·핵심 사유 한 줄 (근거 카드는 'N번 자세히') (D24)"""
+    m = build_report_model(query, payload, today)
+    cards = sorted(m["cards"], key=lambda c: c["rank"])
+    lab = m["labels"] or {}
+    L = [f"🧾 **후보 {len(cards)}건 판정** — " + " · ".join(
+        f"{verdict_text(v, lab)} {m['counts'].get(v, 0)}" for v in ("가능", "확인 필요", "불가")), ""]
+    for c in cards:
+        v = c["view"]
+        L.append(f"**{c['rank']}.** [{c['title']}]({c['url']}) · {c.get('org') or '-'}")
+        extra = [x for x in [c["budget"], _deadline_line(c, today)] if x]
+        if c["verdict"] != "불가" and v["todo"]:
+            extra.append(f"담당자 확인 {len(v['todo'])}건")
+        L.append(f"    {verdict_text(c['verdict'], c['labels'])} · {_clip(v['one_line'], 60)}")
+        if extra:
+            L.append("    " + " · ".join(extra))
+        L.append("")
+    live = [str(c["rank"]) for c in cards if c["verdict"] != "불가"]
+    L.append("💬 \"2번 자세히\" → 판정을 가른 조건과 근거 인용")
+    if live:
+        L.append(f"    \"{', '.join(live)}번 보고서 만들어줘\" → 결재용 Word 검토서")
+    L.append("<sub>판정은 공고 원문·사내 자료를 AI가 대조한 결과입니다. 최종 참여 결정은 담당자가 합니다.</sub>")
     return "\n".join(L)
 
 

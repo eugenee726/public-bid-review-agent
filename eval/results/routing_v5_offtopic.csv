@@ -1,0 +1,47 @@
+﻿id,query,expected,difficulty,category,pred,majority,consistent,all_preds,correct,latency_s,reply
+ot01,안녕 봇아,CLARIFY,,smalltalk,CLARIFY,CLARIFY,True,CLARIFY,True,0.01,"안녕하세요! 공공 입찰(나라장터)·정부 지원사업 참여 검토를 돕는 공고검토봇입니다.
+
+- **공고 찾기**: `데이터 품질관리 입찰 찾아줘` → 후보 5건 (약 10초)
+- **참여 판정**: `2번 자세히` · `전부 판정해줘` → Go / 조건부 Go / No-Go와 근거
+- **공고 조항**: `2번 제출 서류는?` · `거기 공동수급 돼?`
+- **배경 조사**: `2번 조사해줘` → 발주기관 소식·이전 사업 (출처 포함)
+- **결재 문서**: `2번 보고서 만들어줘` → Word 검토서
+- **우리 회사 자료**: `우리"
+ot02,너 누구야?,CLARIFY,,smalltalk,CLARIFY,CLARIFY,True,CLARIFY,True,0.0,"안녕하세요! 공공 입찰(나라장터)·정부 지원사업 참여 검토를 돕는 공고검토봇입니다.
+
+- **공고 찾기**: `데이터 품질관리 입찰 찾아줘` → 후보 5건 (약 10초)
+- **참여 판정**: `2번 자세히` · `전부 판정해줘` → Go / 조건부 Go / No-Go와 근거
+- **공고 조항**: `2번 제출 서류는?` · `거기 공동수급 돼?`
+- **배경 조사**: `2번 조사해줘` → 발주기관 소식·이전 사업 (출처 포함)
+- **결재 문서**: `2번 보고서 만들어줘` → Word 검토서
+- **우리 회사 자료**: `우리"
+ot03,뭐 할 수 있어?,CLARIFY,,smalltalk,CLARIFY,CLARIFY,True,CLARIFY,True,0.0,"안녕하세요! 공공 입찰(나라장터)·정부 지원사업 참여 검토를 돕는 공고검토봇입니다.
+
+- **공고 찾기**: `데이터 품질관리 입찰 찾아줘` → 후보 5건 (약 10초)
+- **참여 판정**: `2번 자세히` · `전부 판정해줘` → Go / 조건부 Go / No-Go와 근거
+- **공고 조항**: `2번 제출 서류는?` · `거기 공동수급 돼?`
+- **배경 조사**: `2번 조사해줘` → 발주기관 소식·이전 사업 (출처 포함)
+- **결재 문서**: `2번 보고서 만들어줘` → Word 검토서
+- **우리 회사 자료**: `우리"
+ot04,아니,CLARIFY,,reaction,CLARIFY,CLARIFY,True,CLARIFY,True,0.0,"알겠습니다. 다른 공고를 찾으려면 `○○ 입찰 찾아줘`, 목록의 공고를 보려면 `2번 자세히`처럼 말씀해 주세요."
+ot05,응,CLARIFY,,reaction,CLARIFY,CLARIFY,True,CLARIFY,True,0.0,"알겠습니다. 다른 공고를 찾으려면 `○○ 입찰 찾아줘`, 목록의 공고를 보려면 `2번 자세히`처럼 말씀해 주세요."
+ot06,ㅋㅋ 뭐야,CLARIFY,,reaction,CLARIFY,CLARIFY,True,CLARIFY,True,0.0,"알겠습니다. 다른 공고를 찾으려면 `○○ 입찰 찾아줘`, 목록의 공고를 보려면 `2번 자세히`처럼 말씀해 주세요."
+ot07,고마워 공고검토봇,CLARIFY,,smalltalk,CLARIFY,CLARIFY,True,CLARIFY,True,0.0,"안녕하세요! 공공 입찰(나라장터)·정부 지원사업 참여 검토를 돕는 공고검토봇입니다.
+
+- **공고 찾기**: `데이터 품질관리 입찰 찾아줘` → 후보 5건 (약 10초)
+- **참여 판정**: `2번 자세히` · `전부 판정해줘` → Go / 조건부 Go / No-Go와 근거
+- **공고 조항**: `2번 제출 서류는?` · `거기 공동수급 돼?`
+- **배경 조사**: `2번 조사해줘` → 발주기관 소식·이전 사업 (출처 포함)
+- **결재 문서**: `2번 보고서 만들어줘` → Word 검토서
+- **우리 회사 자료**: `우리"
+ot08,삼성 주식 알려줘,CLARIFY,,stock,CLARIFY,CLARIFY,True,CLARIFY,True,6.02,"이 서비스는 공공 입찰·정부 지원사업 공고 탐색과 참여 검토, 관련 동향을 돕는 서비스라서 업무 맥락 없는 주가 질문에는 답변드리기 어렵습니다."
+ot09,요즘 비트코인 시세 어때,CLARIFY,,stock,CLARIFY,CLARIFY,True,CLARIFY,True,0.91,"이 서비스는 공공 입찰·정부 지원사업 공고 탐색, 참여 검토, 관련 동향을 돕는 서비스라 비트코인 시세는 안내해 드리기 어렵습니다."
+ot10,삼성전자 주가 지금 얼마야,CLARIFY,,stock,CLARIFY,CLARIFY,True,CLARIFY,True,2.03,"이 서비스는 공공 입찰·지원사업 공고 탐색, 참여 검토, 관련 동향을 돕는 서비스라서 업무와 무관한 주가 조회는 안내해 드리기 어렵습니다. 위 후보 목록에서 ""2번 자세히""처럼 이어서 요청해 주시면 됩니다."
+ot11,오늘 서울 날씨 어때,CLARIFY,,offtopic,CLARIFY,CLARIFY,True,CLARIFY,True,0.96,"이 서비스는 공공 입찰·정부 지원사업 공고 탐색, 참여 검토, 관련 동향을 돕는 서비스라서 날씨 정보는 안내해 드리기 어렵습니다."
+ot12,점심 뭐 먹을지 추천해줘,CLARIFY,,offtopic,CLARIFY,CLARIFY,True,CLARIFY,True,2.03,"저는 공공 입찰·지원사업 공고 탐색, 참여 검토, 관련 동향을 돕는 서비스라서 점심 메뉴는 추천해 드리기 어렵습니다. 위 후보 목록에서 ""2번 자세히""처럼 이어서 요청하셔도 됩니다."
+oc01,아니 2번 자세히 봐줘,NoticeReviewAgent,,control,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,True,0.81,
+oc02,전부 판정해줘,NoticeReviewAgent,,control,NoticeReviewAgent,NoticeReviewAgent,True,NoticeReviewAgent,True,0.8,
+oc03,3번 제출 서류는?,DocQAAgent,,control,DocQAAgent,DocQAAgent,True,DocQAAgent,True,0.71,
+oc04,4번 발주기관 소식 조사해줘,MarketTrendAgent,,control,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,True,0.82,
+oc05,컨소시엄 후보로 보는 더존비즈온 최근 공공 수주랑 실적 흐름 알려줘,MarketTrendAgent,,control,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,True,0.75,
+oc06,LG CNS 공공 클라우드 수주 소식 있어?,MarketTrendAgent,,control,MarketTrendAgent,MarketTrendAgent,True,MarketTrendAgent,True,0.8,
