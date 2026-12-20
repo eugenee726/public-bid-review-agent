@@ -45,43 +45,7 @@ def resolve_notice(query: str, notices: Optional[List[Dict[str, Any]]],
     return None
 
 
-# 질문과 관련된 원문 구간 고르기 -------------------------------------------------
-# 공고 원문(공고문 + 제안요청서 HWP 등)은 4만~7만 자까지 길어 앞부분만 자르면 뒤쪽 조항(제출 서류 등)이 빠진다 (실측)
-_TOPIC_TERMS = {
-    "서류": ["서류", "제출", "구비", "첨부", "증빙", "확인서", "증명서", "사본"],
-    "자격": ["자격", "참가", "등록", "면허", "업종", "제한", "직접생산"],
-    "공동": ["공동수급", "공동계약", "공동이행", "분담이행", "구성원", "지분", "하도급"],
-    "배점": ["배점", "평가", "점수", "기술평가", "정량", "정성", "가격평가"],
-    "인력": ["인력", "투입", "PM", "기술자", "등급", "상주", "자격증"],
-    "실적": ["실적", "유사", "수행", "준공", "계약금액"],
-    "마감": ["마감", "기한", "일시", "접수", "제출기간", "개찰"],
-    "금액": ["금액", "예산", "기초", "추정", "사업비", "원"],
-}
-HEAD_CHARS = 6000      # 공고 개요(사업명·일정·자격 요약)는 항상 포함
-WINDOW = 1500
-
-
-def select_relevant(text: str, query: str, limit: int) -> str:
-    """원문이 limit보다 길면: 앞부분 HEAD_CHARS + 질문 관련어가 많은 구간을 원래 순서대로 채운다."""
-    if len(text) <= limit:
-        return text
-    terms = set(re.findall(r"[가-힣A-Za-z]{2,}", query))
-    for key, words in _TOPIC_TERMS.items():
-        if key in query or any(w in query for w in words):
-            terms.update(words)
-    head, rest = text[:HEAD_CHARS], text[HEAD_CHARS:]
-    wins = [(i, rest[i:i + WINDOW]) for i in range(0, len(rest), WINDOW)]
-    scored = sorted(wins, key=lambda w: -sum(w[1].count(t) for t in terms))
-    budget, picked = limit - len(head), []
-    for i, w in scored:
-        if budget < len(w):
-            break
-        if sum(w.count(t) for t in terms) == 0:
-            break
-        picked.append((i, w))
-        budget -= len(w)
-    body = "\n…(중략)…\n".join(w for _, w in sorted(picked))
-    return head + ("\n…(중략: 질문과 관련된 구간만 발췌)…\n" + body if body else "")
+from agents.common.util import select_relevant  # noqa: E402  (긴 원문에서 질문 관련 구간 고르기)
 
 
 ANSWER_SCHEMA = {

@@ -586,6 +586,8 @@ def analyze_notice(
     criteria = load_criteria(kind)
     model = model or model_for("analyze")
     extra = [dict(r, source="api", evidence_verified=True) for r in (extra_reasons or [])]
+    # 원문 상한을 넘으면 앞부분만 쓴다. 관련 구간 발췌(후속 질문에 쓰는 방식)도 시험했으나 입찰 15건에서
+    # 판정 86.7% → 80.0%로 낮아져 되돌림 (decision_log D17)
     source = (detail.get("text") or "")[:MAX_SOURCE_CHARS]
     unparsed = unparsed_attachments(detail.get("attachments", []))
     src_info = {"url": detail.get("url"), "status": detail.get("status"), "kind": detail.get("kind"),
