@@ -17,6 +17,7 @@ data/raw/**/*.hwpx
 
 # 개인 포트폴리오 원고 (GitHub 비공개)
 PORTFOLIO.md
+JOB_FIT.md
 
 # 원문 전문이 들어 있는 파일 (data/raw PDF로 재구축)
 indices/

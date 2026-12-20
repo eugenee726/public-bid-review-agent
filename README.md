@@ -6,7 +6,7 @@
 
 **사용 방식**: 팀 Slack 채널에서 `@공고검토봇`에게 묻는 챗봇, 또는 개발용 웹 화면(ADK web).
 
-기획서 [docs/proposal.md](docs/proposal.md) · 평가 결과 [docs/evaluation.md](docs/evaluation.md) · 설계 판단 기록 [docs/decision_log.md](docs/decision_log.md)
+프로젝트 보고서 [docs/report.md](docs/report.md) · 기획서 [docs/proposal.md](docs/proposal.md) · 평가 결과 [docs/evaluation.md](docs/evaluation.md) · 설계 판단 기록 [docs/decision_log.md](docs/decision_log.md)
 
 ---
 
