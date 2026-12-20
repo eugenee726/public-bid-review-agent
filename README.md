@@ -16,15 +16,11 @@
 
 <img src="docs/images/01_search.png" alt="검색 결과 후보 목록" width="820">
 
-**② "해당 공고 판정해줘" → No-Go와 원문 근거**
+**② "해당 공고 보고서로 작성해줘" → Slack 요약 + 결재용 Word 검토서 첨부**
 
-<img src="docs/images/02_verdict.png" alt="판정 카드" width="820">
+<img src="docs/images/02_report_slack.png" alt="Slack 보고서 요약과 Word 첨부" width="820">
 
-**③ 결재용 Word 검토서 1쪽** — 결재란 · 검토 결과 · 공고 개요 · 의사결정 요청 (A4 세로, 근거 표·준비 사항은 2쪽부터)
-
-<img src="docs/images/03_report_word.png" alt="Word 검토서 1쪽" width="640">
-
-이어 묻기(제출 서류·공동수급)와 발주기관 배경 조사는 [실행](#실행)의 Slack 사용 예 참고.
+판정 카드("2번 자세히"), 이어 묻기(제출 서류·공동수급), 발주기관 배경 조사는 [실행](#실행)의 Slack 사용 예 참고.
 
 ---
 
