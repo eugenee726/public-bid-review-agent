@@ -188,9 +188,6 @@ def reason_row(r: Dict[str, Any], labels: Dict[str, str] = None, icon: bool = Tr
     return (r.get("condition"), r.get("profile_value"), v, ev, ce)
 
 
-REASON_HEADERS = ("조건", "우리 회사", "판정", "공고 근거", "회사 근거")
-
-
 def _field_labels(kind: str) -> Dict[str, str]:
     try:
         from agents.notice_review.analyze import load_criteria
@@ -605,7 +602,8 @@ from typing import Any, Dict, List, Sequence
 
 from docx import Document
 from docx.enum.section import WD_ORIENT
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
@@ -697,23 +695,6 @@ def _table(doc, headers: Sequence[str], rows: List[Sequence[Any]], widths_cm: Se
     return t
 
 
-def _kv_table(doc, pairs: List[tuple]):
-    t = doc.add_table(rows=0, cols=2)
-    t.style = "Table Grid"
-    t.autofit = False
-    for k, v in pairs:
-        cells = t.add_row().cells
-        cells[0].text, cells[1].text = "", ""
-        r = cells[0].paragraphs[0].add_run(k)
-        r.bold = True
-        _set_font(r, 9)
-        _shade(cells[0], "F2F2F2")
-        _set_font(cells[1].paragraphs[0].add_run(_s(v)), 9)
-    for row in t.rows:
-        row.cells[0].width, row.cells[1].width = Cm(4.2), Cm(20.5)
-    return t
-
-
 def _para(doc, text: str = "", bold: bool = False, size: float = 10, color: RGBColor = None, style: str = None):
     p = doc.add_paragraph(style=style)
     if text:
@@ -725,134 +706,290 @@ def _para(doc, text: str = "", bold: bool = False, size: float = 10, color: RGBC
     return p
 
 
-def _check(doc, text: str, size: float = 10):
-    _para(doc, f"☐ {text}", size=size)
+_W = 17.0  # A4 세로 본문 폭 (좌우 여백 2cm)
+_BLANK = " "  # 담당자가 채우는 칸 ('-'를 찍지 않음)
 
 
-def render_docx(m: Dict[str, Any], path: str | Path) -> str:
-    """검토서 모델 → .docx (결재용)
-    1쪽: 결론 요약 표 + 담당자 할 일 모음 / 검토 대상 공고마다 1쪽 / 참여 제외 공고 1쪽 / 부록: 전체 조건 판정 표·작성 정보"""
+def _kv(doc, pairs: List[tuple], kw: float = 3.4, size: float = 9, tall: Sequence[str] = ()):
+    """2열 표 (항목 | 값). 값이 함수면 그 칸의 문단을 받아 직접 채운다(하이퍼링크). tall: 손으로 쓸 칸(행 높이 확보)"""
+    t = doc.add_table(rows=0, cols=2)
+    t.style = "Table Grid"
+    t.autofit = False
+    for k, v in pairs:
+        row = t.add_row()
+        cells = row.cells
+        cells[0].text, cells[1].text = "", ""
+        r = cells[0].paragraphs[0].add_run(k)
+        r.bold = True
+        _set_font(r, size)
+        _shade(cells[0], "F2F2F2")
+        if callable(v):
+            v(cells[1].paragraphs[0])
+        else:
+            _set_font(cells[1].paragraphs[0].add_run(_BLANK if v == _BLANK else _s(v)), size)
+        if k in tall:
+            row.height = Cm(1.3)
+    for row in t.rows:
+        row.cells[0].width, row.cells[1].width = Cm(kw), Cm(_W - kw)
+    return t
+
+
+def _approval_box(doc):
+    """오른쪽 위 결재란 (직급은 예시 — 회사마다 바꿔 쓰는 칸)"""
+    t = doc.add_table(rows=2, cols=4)
+    t.style = "Table Grid"
+    t.alignment = WD_TABLE_ALIGNMENT.RIGHT
+    t.autofit = False
+    for i, lab in enumerate(("결재", "담당", "팀장", "본부장")):
+        c = t.rows[0].cells[i]
+        c.text = ""
+        r = c.paragraphs[0].add_run(lab)
+        r.bold = True
+        _set_font(r, 8.5)
+        c.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        _shade(c, "F2F2F2")
+    t.rows[1].height = Cm(1.5)
+    t.cell(0, 0).merge(t.cell(1, 0))
+    for row in t.rows:
+        for i, w in enumerate((1.0, 2.2, 2.2, 2.2)):
+            row.cells[i].width = Cm(w)
+
+
+def docx_title(m: Dict[str, Any]) -> str:
+    """Word 검토서 제목 (Slack 파일 제목도 같은 값)"""
+    return "입찰 참여 검토 보고" if m.get("bid_mode") else "지원사업 참여 검토 보고"
+
+
+def _new_doc(m: Dict[str, Any]):
     doc = Document()
     sec = doc.sections[0]
-    sec.orientation = WD_ORIENT.LANDSCAPE
-    sec.page_width, sec.page_height = Cm(29.7), Cm(21.0)
-    for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
-        setattr(sec, side, Cm(1.8))
+    sec.orientation = WD_ORIENT.PORTRAIT
+    sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
+    sec.left_margin = sec.right_margin = Cm(2.0)
+    sec.top_margin = sec.bottom_margin = Cm(1.8)
     for name in ("Normal", "Title", "Heading 1", "Heading 2", "List Bullet"):
         _set_font(doc.styles[name])
     doc.styles["Normal"].font.size = Pt(10)
     doc.styles["Normal"].paragraph_format.space_after = Pt(3)
+    hp = sec.header.paragraphs[0]
+    _set_font(hp.add_run(f"{_company(m)} 사업개발팀 · 내부 검토용"), 8)
+    hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    fp = sec.footer.paragraphs[0]
+    _set_font(fp.add_run("AI 자동 판정 결과를 포함합니다. 최종 참여 결정은 결재권자가 합니다."), 7.5)
+    fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    _approval_box(doc)
+    title = doc.add_heading(docx_title(m), level=0)
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    return doc
 
+
+def _vt(c: Dict[str, Any], v: str = None) -> str:
+    return verdict_text(v or c["verdict"], c["labels"], icon=False)
+
+
+def _no_source(c: Dict[str, Any]) -> bool:
+    return any(x.startswith(("원문 확보 실패", "분석 실패")) for x in c["status"])
+
+
+def _recommendation(c: Dict[str, Any]) -> str:
+    n = len(c["view"]["todo"])
+    if _no_source(c):
+        return "공고 원문을 읽지 못해 판정을 보류했습니다. 원문을 직접 확인해 주세요."
+    if c["verdict"] == "가능":
+        return "참여를 권고합니다."
+    if c["verdict"] == "불가":
+        return "참가 자격 미달로 불참을 권고합니다."
+    return f"아래 확인 사항 {n}건이 해소되면 참여를 권고합니다." if n else "확인 사항을 해소한 뒤 참여 여부를 정해 주세요."
+
+
+def _overview_pairs(c: Dict[str, Any]) -> List[tuple]:
+    f = {x["key"]: x["value"] for x in c["fields"]}
+    link = ("공고 원문", lambda par: _hyperlink(par, "공고 원문 열기", c.get("url")))
+    if c["kind"] == "bid":
+        return [("발주기관", c.get("org")), ("사업 금액", c["budget"] or "-"),
+                ("계약 · 낙찰 방법", " · ".join(x for x in [c.get("contract_method"), c.get("award_method")] if x) or "-"),
+                ("평가 비율", f"기술 {c['eval_ratio'].replace(':', ' : 가격 ')}" if c.get("eval_ratio") else "-"),
+                ("공동수급", clean_quote(f.get("joint_bid"), 160) if f.get("joint_bid") else "-"),
+                ("일정", _deadline_line(c)), ("사업 기간", "(공고문 확인 후 기입)"), link]
+    return [("주관기관", c.get("org")), ("지원 규모", clean_quote(f.get("support_amount"), 160) if f.get("support_amount") else "-"),
+            ("신청 자격", clean_quote(f.get("eligibility"), 160) if f.get("eligibility") else "-"),
+            ("제외 대상", clean_quote(f.get("exclusions"), 160) if f.get("exclusions") else "-"),
+            ("마감", c["deadline"] or "-"), link]
+
+
+def _detail_sections(doc, c: Dict[str, Any], heading, level: int):
+    """공고 1건의 근거·실행 정보: 참가자격 검토 → 리스크 → 준비 사항 → 담당자 의견"""
+    v = c["view"]
+    f = {x["key"]: x["value"] for x in c["fields"]}
+    heading("참가자격 검토", level)
+    if c["reasons"]:
+        rs = sorted(c["reasons"], key=lambda r: -_SEV.get(r.get("verdict"), 1))   # 미충족 조건이 위로
+        rows = []
+        for r in rs:
+            ce = (f"\n회사: {clean_quote(r.get('company_evidence'), 70)} ({r.get('company_doc') or '-'})"
+                  if r.get("company_evidence") else "")
+            rows.append((clean_quote(r.get("condition"), 40), clean_quote(r.get("profile_value"), 60),
+                         _vt(c, r.get("verdict")), f"공고: {_evidence_text(r) or '근거 없음'}{ce}"))
+        _table(doc, ("요건", "당사 현황", "판정", "근거"), rows, widths_cm=(3.4, 3.8, 1.8, 8.0),
+               verdict_col=2, verdicts=[r.get("verdict") for r in rs], size=8)
+    else:
+        _para(doc, "조건별 판정이 없습니다. 아래 원문 상태를 확인하고 공고 원문을 직접 검토해 주세요.", size=9.5)
+
+    heading("리스크 및 확인 필요 사항", level)
+    risks = [f"{d['condition']} — {d['ours']}" for d in v["deciding"]] + [f"원문 상태: {s}" for s in c["status"]]
+    for x in risks or ["특이 사항 없음"]:
+        _para(doc, f"• {x}", size=9.5)
+
+    heading("준비 사항", level)
+    if v["todo"]:
+        _table(doc, ("할 일", "담당", "기한", "완료"), [(t, _BLANK, _BLANK, "☐") for t in v["todo"]],
+               widths_cm=(10.6, 2.4, 2.6, 1.4), size=9)
+    if c["required_docs"]:
+        _para(doc, f"제출 서류 ({len(c['required_docs'])}종)", bold=True, size=9.5)
+        ds = [f"☐ {clean_quote(x, 60)}" for x in c["required_docs"]]
+        half = (len(ds) + 1) // 2
+        t = _table(doc, ("", ""), [(ds[i], ds[i + half] if i + half < len(ds) else _BLANK) for i in range(half)],
+                   widths_cm=(8.5, 8.5), size=8.5)
+        t.rows[0]._tr.getparent().remove(t.rows[0]._tr)   # 머리글 없는 2단 체크리스트
+    if not v["todo"] and not c["required_docs"]:
+        _para(doc, "추출된 준비 사항이 없습니다. 공고 원문의 제출 서류를 확인해 주세요.", size=9.5)
+    if f.get("contact"):
+        _para(doc, f"문의처: {clean_quote(f['contact'], 160)}", size=8.5, color=_GREY)
+
+    heading("담당자 의견", level)
+    _para(doc, "시스템이 판단하지 않는 항목입니다. 담당자가 기입합니다.", size=8.5, color=_GREY)
+    _kv(doc, [("수주 가능성", _BLANK), ("경쟁 현황", "(전년도 수행사 등 — '조사해줘' 결과 참고)"),
+              ("투입 인력 · 일정", _BLANK), ("수익성", _BLANK)],
+        tall=("수주 가능성", "경쟁 현황", "투입 인력 · 일정", "수익성"))
+
+
+def _footer_info(doc, m: Dict[str, Any]):
+    _para(doc)
+    _para(doc, _run_info(m) + " · 근거 인용은 원문과 일치하는 것만 표시 · 회사 정보는 데모용 가상 자료", size=8, color=_GREY)
+
+
+def _render_docx_single(m: Dict[str, Any]):
+    """공고 1건 (결재의 기본 단위): 1쪽에 판정·공고 개요·의사결정, 2쪽부터 근거와 준비 사항"""
+    c = m["cards"][0]
+    v = c["view"]
+    doc = _new_doc(m)
+    p = _para(doc)
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run(c["title"])
+    r.bold = True
+    _set_font(r, 12)
+    _kv(doc, [("문서 번호", "(작성 시 기입)"), ("보고일", m["generated"][:10]), ("작성", "사업개발팀 담당자 ________"),
+              ("검토 기준", f"{_company(m)} 회사 정보 · 사내 자료(실적·인력·인증)")])
+
+    doc.add_heading("1. 검토 결과", level=1)
+    t = doc.add_table(rows=1, cols=2)
+    t.style = "Table Grid"
+    t.autofit = False
+    a, b = t.rows[0].cells
+    a.text, b.text = "", ""
+    _shade(a, _FILL.get(c["verdict"], "FFFFFF"))
+    a.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+    a.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    ra = a.paragraphs[0].add_run(_vt(c))
+    ra.bold = True
+    _set_font(ra, 10.5)
+    rb = b.paragraphs[0].add_run(_recommendation(c))
+    rb.bold = True
+    _set_font(rb, 10.5)
+    for d in v["deciding"]:
+        _set_font(b.add_paragraph().add_run(f"• {d['condition']}: {d['ours']}"), 9.5)
+    if not v["deciding"]:
+        for x in c["status"][:2]:
+            _set_font(b.add_paragraph().add_run(f"• 원문 상태: {x}"), 9.5)
+    if v["met"]:
+        met = f"{'그 밖의 ' if v['deciding'] else ''}참가 조건 {len(v['met'])}개 충족"
+        if _no_source(c):
+            met += " (나라장터 정보 기준)"
+        _set_font(b.add_paragraph().add_run(f"• {met}"), 9.5)
+    a.width, b.width = Cm(3.2), Cm(_W - 3.2)
+
+    doc.add_heading("2. 공고 개요", level=1)
+    _kv(doc, _overview_pairs(c))
+
+    doc.add_heading("3. 의사결정 요청", level=1)
+    _para(doc, "☐ 참여      ☐ 조건부 참여 (확인 사항 해소 후)      ☐ 불참", bold=True, size=10.5)
+    _para(doc, "결정 의견: ______________________________________________________________", size=9.5)
+    if c.get("deadline_days") is not None and c["deadline_days"] >= 0:
+        _para(doc, f"※ 결정 기한: {_deadline_line(c)} 전", size=9, color=_GREY)
+
+    doc.add_page_break()
+    n = iter(range(4, 10))
+    _detail_sections(doc, c, lambda text, level: doc.add_heading(f"{next(n)}. {text}", level=level), 1)
+    _footer_info(doc, m)
+    return doc
+
+
+def _render_docx_multi(m: Dict[str, Any]):
+    """공고 여러 건: 1쪽에 비교 요약·의사결정 표, 그 뒤 검토 대상(Go·조건부) 공고마다 상세, 붙임에 No-Go·다른 후보"""
     labels = m.get("labels") or {}
     cards = m.get("cards") or []
     live = [c for c in cards if c["verdict"] != "불가"]
     nogo = [c for c in cards if c["verdict"] == "불가"]
-
-    # ---------------- 1쪽: 결론
-    doc.add_heading(m["title"], level=0)
-    _para(doc, f"{_company(m)} 기준 · {m['generated'][:10]} · 검색: {_short_title(m['query'])}", size=9, color=_GREY)
-    head = f"검색 {m['candidates']}건 중 상세 판정 {len(cards)}건 — " + " · ".join(
-        f"{verdict_text(v, labels, icon=False)} {m['counts'].get(v, 0)}건" for v in ("가능", "확인 필요", "불가"))
+    doc = _new_doc(m)
+    target = f"검색 \"{_short_title(m['query'])}\" 후보 {m['candidates']}건 중 상세 판정 {len(cards)}건"
     if m.get("expired_skipped"):
-        head += f" (자격등록 마감 지나 제외 {m['expired_skipped']}건)"
-    _para(doc, head, bold=True, size=11)
-    if cards:
-        _table(doc, ("#", "판정", "공고", "기관", "금액", "마감", "핵심 사유"),
-               [(c["rank"], verdict_text(c["verdict"], c["labels"], icon=False), c["title"], c.get("org") or "-",
-                 c["budget"] or "-", _deadline_line(c), c["view"]["one_line"]) for c in cards],
-               widths_cm=(0.8, 2.0, 7.2, 3.6, 2.0, 4.6, 5.9), verdict_col=1, verdicts=[c["verdict"] for c in cards])
-    todos = [(c, t) for c in live for t in c["view"]["todo"]]
-    if todos:
-        doc.add_heading("담당자가 할 일", level=2)
-        for c, t in todos:
-            _check(doc, f"[{c['rank']}번] {t}")
-    _para(doc, m["disclaimer"], size=8.5, color=_GREY)
+        target += f" (자격등록 마감 지나 제외 {m['expired_skipped']}건)"
+    _kv(doc, [("문서 번호", "(작성 시 기입)"), ("보고일", m["generated"][:10]), ("작성", "사업개발팀 담당자 ________"),
+              ("검토 기준", f"{_company(m)} 회사 정보 · 사내 자료(실적·인력·인증)"), ("검토 대상", target)])
 
-    # ---------------- 검토 대상 공고 (Go·조건부): 공고마다 1쪽
-    for c in live:
-        v = c["view"]
-        doc.add_page_break()
-        doc.add_heading(f"{c['rank']}. {c['title']}", level=1)
-        p = _para(doc)
-        r = p.add_run(verdict_text(c["verdict"], c["labels"], icon=False))
-        r.bold = True
-        _set_font(r, 13)
-        _set_font(p.add_run(f"   {v['one_line']}"), 10)
-        _kv_table(doc, [("기관", c.get("org")), ("금액", c["budget"] or "-"),
-                        ("계약 방법", " · ".join(x for x in [c.get("contract_method"), c.get("award_method")] if x) or "-"),
-                        ("평가 비율", f"기술 {c['eval_ratio'].replace(':', ' : 가격 ')}" if c.get("eval_ratio") else "-"),
-                        ("마감", _deadline_line(c))])
-        link = _para(doc, "공고 원문: ", size=9)
-        _hyperlink(link, c.get("url") or "-", c.get("url"))
-        if v["deciding"]:
-            doc.add_heading("판정을 가른 조건", level=2)
-            for d in v["deciding"]:
-                pp = _para(doc, style="List Bullet")
-                rr = pp.add_run(f"{d['condition']} ({verdict_text(d['verdict'], c['labels'], icon=False)})")
-                rr.bold = True
-                _set_font(rr, 10)
-                _set_font(pp.add_run(f" — {d['ours']}"), 10)
-                if d["evidence"]:
-                    _para(doc, f"    공고: {d['evidence']}", size=8.5, color=_GREY)
-                if d["company"]:
-                    _para(doc, f"    회사: {d['company']} ({d['company_doc']})", size=8.5, color=_GREY)
-        if v["todo"]:
-            doc.add_heading("담당자가 할 일", level=2)
-            for t in v["todo"]:
-                _check(doc, t)
-        if v["prep"] or c["required_docs"]:
-            doc.add_heading("참여 준비", level=2)
-            if v["prep"]:
-                _kv_table(doc, v["prep"])
-            if c["required_docs"]:
-                _para(doc, f"제출 서류 ({len(c['required_docs'])}종)", bold=True, size=10)
-                for dname in c["required_docs"]:
-                    _check(doc, clean_quote(dname, 140), size=9.5)
-        if v["met"]:
-            _para(doc, f"충족한 조건 {len(v['met'])}개: {' · '.join(v['met'])}", size=8.5, color=_GREY)
+    doc.add_heading("1. 검토 결과 요약", level=1)
+    _para(doc, "   ".join(f"{verdict_text(v, labels, icon=False)} {m['counts'].get(v, 0)}건"
+                          for v in ("가능", "확인 필요", "불가")), bold=True, size=10.5)
+    _table(doc, ("#", "공고명 (기관)", "판정", "핵심 사유", "마감"),
+           [(c["rank"], f"{c['title']}\n({' · '.join(x for x in [c.get('org'), c['budget']] if x) or '-'})", _vt(c),
+             c["view"]["one_line"], _deadline_line(c)) for c in cards],
+           widths_cm=(0.7, 6.4, 1.9, 5.0, 3.0), verdict_col=2, verdicts=[c["verdict"] for c in cards])
 
-    # ---------------- 참여 제외 공고: 한 쪽에 모아서
-    if nogo:
-        doc.add_page_break()
-        doc.add_heading("참여 제외 공고 (No-Go)", level=1)
-        for c in nogo:
-            v = c["view"]
-            pp = _para(doc)
-            rr = pp.add_run(f"{c['rank']}. {c['title']}")
-            rr.bold = True
-            _set_font(rr, 10.5)
-            _set_font(pp.add_run(f"  ({' · '.join(x for x in [c.get('org'), c['budget']] if x)})"), 9)
-            _para(doc, f"사유: {v['one_line']}", size=10)
-            d = v["deciding"][0] if v["deciding"] else {}
-            if d.get("evidence"):
-                _para(doc, f"공고: {d['evidence']}", size=8.5, color=_GREY)
-            if v["alt"]:
-                _para(doc, f"참고: {v['alt'][0]}", size=9)
-
-    # ---------------- 부록: 전체 조건 판정 표
-    doc.add_page_break()
-    doc.add_heading("부록 — 조건별 판정 전체 (근거 인용)", level=1)
-    for c in cards:
-        if not c["reasons"]:
-            continue
-        doc.add_heading(f"{c['rank']}. {c['title']}", level=2)
-        rows = []
-        for r in c["reasons"]:
-            ev = _evidence_text(r) or "근거 없음"
-            ce = f"{clean_quote(r.get('company_evidence'), 80)} ({r.get('company_doc') or '-'})" if r.get("company_evidence") else "-"
-            rows.append((r.get("condition"), clean_quote(r.get("profile_value"), 80),
-                         verdict_text(r.get("verdict"), c["labels"], icon=False), ev, ce))
-        _table(doc, REASON_HEADERS, rows, widths_cm=(4.6, 5.0, 2.2, 7.0, 7.0), verdict_col=2,
-               verdicts=[r.get("verdict") for r in c["reasons"]])
-        if c["status"]:
-            _para(doc, f"원문 상태: {' · '.join(c['status'])}", size=8, color=_GREY)
-    if m.get("rest"):
-        doc.add_heading("다른 후보 (상세 판정 안 함)", level=2)
-        _table(doc, ("제목", "마감", "링크"), [(r["title"], r.get("close_date"), r.get("url")) for r in m["rest"]],
-               widths_cm=(11.0, 2.6, 12.4))
+    doc.add_heading("2. 의사결정 요청", level=1)
+    rows = [(c["rank"], clean_quote(c["title"], 40), _recommendation(c).rstrip("."), "☐ 참여  ☐ 조건부  ☐ 불참") for c in live]
+    rows += [(c["rank"], clean_quote(c["title"], 40), "불참 권고 (자격 미달)", "☐ 동의  ☐ 재검토") for c in nogo]
+    _table(doc, ("#", "공고", "검토 의견", "결정"), rows, widths_cm=(0.7, 6.3, 5.0, 5.0), size=9)
     _para(doc)
-    _para(doc, _run_info(m), size=8, color=_GREY)
+    _para(doc, "결정 의견: ______________________________________________________________", size=9.5)
+    if m.get("soonest"):
+        s = m["soonest"]
+        _para(doc, f"※ 가장 가까운 마감: {s['rank']}번 {_deadline_line(s)} — 결정은 그 전에 필요합니다.", size=9, color=_GREY)
 
+    for i, c in enumerate(live, 3):
+        doc.add_page_break()
+        doc.add_heading(f"{i}. [{c['rank']}번] {c['title']}", level=1)
+        p = _para(doc)
+        r = p.add_run(f"판정: {_vt(c)}")
+        r.bold = True
+        _set_font(r, 10.5)
+        _set_font(p.add_run(f"   {_recommendation(c)}"), 10)
+        doc.add_heading("가. 공고 개요", level=2)
+        _kv(doc, _overview_pairs(c))
+        sub = iter("나다라마바")
+        _detail_sections(doc, c, lambda text, level: doc.add_heading(f"{next(sub)}. {text}", level=level), 2)
+
+    doc.add_page_break()
+    doc.add_heading("붙임 1. 참여 제외 공고 (No-Go)", level=1)
+    if nogo:
+        rows = []
+        for c in nogo:
+            d = c["view"]["deciding"][0] if c["view"]["deciding"] else {}
+            rows.append((c["rank"], f"{c['title']}\n({c.get('org') or '-'})", c["view"]["one_line"], d.get("evidence") or "-"))
+        _table(doc, ("#", "공고명 (기관)", "제외 사유", "근거"), rows, widths_cm=(0.7, 6.0, 5.0, 5.3))
+    else:
+        _para(doc, "해당 없음", size=9.5)
+    if m.get("rest"):
+        doc.add_heading("붙임 2. 다른 후보 (상세 판정 안 함)", level=1)
+        _table(doc, ("공고명", "마감"), [(r["title"], r.get("close_date")) for r in m["rest"]], widths_cm=(13.5, 3.5))
+    _footer_info(doc, m)
+    return doc
+
+
+def render_docx(m: Dict[str, Any], path: str | Path) -> str:
+    """검토서 모델 → .docx (A4 세로 사내 결재 보고서, D22)
+    공고 1건: 1쪽 결재란·판정·공고 개요·의사결정 요청 / 2쪽~ 참가자격 검토·리스크·준비 사항·담당자 의견
+    공고 여러 건: 1쪽 비교 요약·의사결정 표 / 검토 대상 공고마다 상세 / 붙임 No-Go·다른 후보"""
+    doc = _render_docx_single(m) if len(m.get("cards") or []) == 1 else _render_docx_multi(m)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(path))

@@ -63,25 +63,50 @@ class TestReportModel(unittest.TestCase):
 
 
 class TestDocx(unittest.TestCase):
-    def _render(self):
+    def _render(self, items=None):
         p = _payload()
+        if items is not None:
+            p["items"] = [p["items"][i] for i in items]
         m = build_report_model("q", p, today=TODAY)
         md = render_notice_report("q", p, model=m)
         d = tempfile.mkdtemp()
         doc = Document(render_docx(m, os.path.join(d, "r.docx")))
         return md, doc
 
+    @staticmethod
+    def _text(doc):
+        return "\n".join(par.text for par in doc.paragraphs), [c.text for t in doc.tables for row in t.rows for c in row.cells]
+
     def test_docx_matches_markdown(self):
         md, doc = self._render()
-        text = "\n".join(par.text for par in doc.paragraphs)
-        cells = [c.text for t in doc.tables for row in t.rows for c in row.cells]
-        self.assertIn("공고 참여 검토서", text)
+        text, cells = self._text(doc)
+        self.assertIn("입찰 참여 검토 보고", text)
         self.assertIn("No-Go", cells)
         self.assertIn("조건부 Go", cells)
         self.assertTrue(any("01_회사소개서.md" in c for c in cells))   # 회사 근거 인용이 Word 표에도
         self.assertIn("01_회사소개서.md", md)
-        self.assertIn("☐ 제안서 1식", text)
-        self.assertIn("후보 공고", cells)                               # 기타 후보 표
+        self.assertIn("☐ 제안서 1식", cells)                            # 제출 서류 체크리스트
+        self.assertIn("후보 공고", cells)                               # 붙임: 다른 후보
+
+    def test_portrait_with_approval_box(self):
+        _, doc = self._render()
+        sec = doc.sections[0]
+        self.assertLess(sec.page_width, sec.page_height)               # A4 세로
+        _, cells = self._text(doc)
+        for lab in ("결재", "담당", "팀장", "본부장"):
+            self.assertIn(lab, cells)
+        self.assertTrue(any("☐ 참여" in c for c in cells))              # 의사결정 요청 표
+
+    def test_single_notice_layout(self):
+        _, doc = self._render(items=[1])                                # 조건부 Go 1건
+        text, cells = self._text(doc)
+        self.assertIn("1. 검토 결과", text)
+        self.assertNotIn("검토 결과 요약", text)                        # 1건이면 비교 요약 표 없음
+        self.assertIn("☐ 참여", text)
+        self.assertIn("조건부 Go", cells)
+        self.assertTrue(any("확인 사항" in c for c in cells))          # 조건부 권고 문장
+        self.assertIn("수주 가능성", cells)                             # 담당자 의견 칸
+        self.assertNotIn("후보 공고", cells)                            # 1건 보고서엔 다른 후보 없음
 
     def test_korean_font(self):
         _, doc = self._render()

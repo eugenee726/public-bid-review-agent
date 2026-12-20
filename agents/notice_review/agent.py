@@ -139,7 +139,8 @@ def _make_report(query, cands, nums, state) -> str:
         state[STATE_REPORT_PATH] = saved
         state[STATE_DOCX_PATH] = docx_path
         state[STATE_SLACK_SUMMARY] = render_slack_summary(model)
-        state[STATE_REPORT_TITLE] = model["title"]
+        from agents.common.report import docx_title
+        state[STATE_REPORT_TITLE] = docx_title(model)
     return body_md.strip() + "\n" + note
 
 
