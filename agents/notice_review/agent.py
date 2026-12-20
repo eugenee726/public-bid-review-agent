@@ -24,7 +24,7 @@ from agents.common.util import user_query
 from agents.notice_review.search import NoticeFinder
 # 공용 렌더/저장/스키마
 from agents.common.util import save_markdown, PROCESSED_DIR
-from agents.common.report import (render_notice_list, render_notice_report, compose_envelope, build_report_model,
+from agents.common.report import (render_notice_list, render_notice_report, build_report_model,
                                    render_slack_summary)
 from agents.notice_review.search import NoticePlan
 from agents.common.slack import share_report
@@ -115,7 +115,7 @@ def before_model_callback(
             try:   # Word 파일 실패가 검토서 응답을 막지 않도록
                 from agents.common.report import render_docx
                 docx_path = render_docx(model, Path(saved).with_suffix(".docx"))
-                docx_note = f"\n> Word 검토서: `{docx_path}`"
+                docx_note = f"\n> 결재용 Word 검토서: `{docx_path}`"
             except Exception as e:
                 docx_note = f"\n> ⚠️ Word 파일 생성 실패: {str(e)[:120]}"
 
@@ -132,7 +132,7 @@ def before_model_callback(
                 for i, it in enumerate([x for x in payload.get("items", []) if x.get("analysis")], 1)
             ]
 
-        return _respond(compose_envelope("notice", query, body_md, saved) + docx_note)
+        return _respond(body_md.strip() + "\n" + docx_note)
     except Exception as e:
         return _respond(f"NoticeReview 에러: {e}")
 

@@ -10,7 +10,6 @@ from __future__ import annotations
 # ======================================================================
 import re
 from typing import Dict, Any
-from textwrap import dedent
 
 # --------- 본문 렌더러들 ---------
 def render_trend(query: str, payload: Dict[str, Any]) -> str:
@@ -48,7 +47,7 @@ def render_trend(query: str, payload: Dict[str, Any]) -> str:
 def render_doc_qa(query: str, payload: dict) -> str:
     # 기존 요약/머리말 생성부는 유지
     lines = []
-    lines.append(f"# DocQA – RAG 요약")
+    lines.append(f"# 문서 답변")
     lines.append("")
     lines.append(f"**질의:** {query}")
     lines.append("")
@@ -57,10 +56,10 @@ def render_doc_qa(query: str, payload: dict) -> str:
     gate = (payload or {}).get("gating") or {}
     zone = gate.get("zone")
     if zone == "warn":
-        lines.append(f"> ⚠️ 근거 약함 (top_score {gate.get('top_score', 0):.3f}) — 아래 답변은 참고용이며, 웹 검색으로 보강을 권장합니다.")
+        lines.append(f"> ⚠️ 근거 약함 (top_score {gate.get('top_score', 0):.3f}) — 아래 답변은 참고용이니 근거 원문을 함께 확인하세요.")
         lines.append("")
     elif zone == "refuse":
-        lines.append(f"> 보유 문서에서 충분한 근거를 찾지 못했습니다 (top_score {gate.get('top_score', 0):.3f}). 웹 검색(MarketTrend)을 이용하세요.")
+        lines.append(f"> 보유 문서에서 충분한 근거를 찾지 못했습니다 (top_score {gate.get('top_score', 0):.3f}). 발주기관·시장 소식이라면 '동향' 질문으로 다시 물어보세요.")
         lines.append("")
 
     answer = (payload or {}).get("answer") or ""
@@ -133,33 +132,6 @@ def render_notice_list(query: str, payload: Dict[str, Any]) -> str:
             for a in atts[:5]:
                 lines.append(f"  - {a}")
     return "\n".join(lines)
-
-# --------- Envelope(머리말/푸터) ---------
-def _compose_envelope(kind: str, query: str, body_md: str, saved_path: str) -> str:
-    header = dedent(f"""\
-    ---
-    output_schema: v1
-    type: markdown
-    route: {kind}
-    saved: {saved_path}
-    query: "{query.replace('"','\\\"')}"
-    ---
-
-    """)
-    footer = dedent(f"""\n\n---\n> 저장 위치: `{saved_path}`\n""")
-    return header + body_md.strip() + footer
-
-def render_enveloped(kind: str, query: str, payload: Dict[str, Any], saved_path: str) -> str:
-    if kind == "trend":
-        body = render_trend(query, payload)
-    elif kind == "doc_qa":
-        body = render_doc_qa(query, payload)
-    elif kind == "notice":
-        body = render_notice_list(query, payload)
-    else:
-        body = f"### 결과\n\n(알 수 없는 kind: {kind})"
-    return _compose_envelope(kind, query, body, saved_path)
-
 
 # --------- NoticeReview 공고 참여 검토서 (LLM 없이 코드로 조립) ---------
 # 화면(마크다운)·Word(.docx)·Slack 요약이 모두 build_report_model()의 같은 데이터에서 나온다 → 판정·숫자가 어긋나지 않음
@@ -401,10 +373,6 @@ def render_slack_summary(m: Dict[str, Any], max_cards: int = 8) -> str:
     L.append(f"👉 사람이 확인할 조건 {m['check_items']}개 · 전문은 첨부 문서 참고 · {m['disclaimer']}")
     return "\n".join(L)
 
-
-def compose_envelope(kind: str, query: str, body_md: str, saved_path: str) -> str:
-    """이미 렌더된 본문에 머리말/푸터를 붙인다."""
-    return _compose_envelope(kind, query, body_md, saved_path)
 
 
 # ======================================================================

@@ -18,8 +18,8 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
 from agents.common.llm import adk_model
-from agents.common.report import render_enveloped
-from agents.common.util import save_markdown, user_query
+from agents.common.report import render_trend
+from agents.common.util import user_query
 from agents.market_trend.web_search import search_tavily
 
 MODEL = adk_model()
@@ -42,10 +42,7 @@ def before_model_callback(callback_context: CallbackContext, llm_request: LlmReq
         query = user_query(callback_context, llm_request)
         if not query:
             return None
-        payload = search_trends(query)
-        from agents.common.report import render_trend
-        saved = save_markdown(query=query, route="trend", markdown=render_trend(query, payload))
-        md = render_enveloped(kind="trend", query=query, payload=payload, saved_path=saved)
+        md = render_trend(query, search_trends(query))
     except Exception as e:
         md = f"MarketTrend 에러: {e}"
     return LlmResponse(content=types.Content(parts=[types.Part(text=md)], role="model"))

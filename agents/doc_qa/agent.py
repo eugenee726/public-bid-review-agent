@@ -18,10 +18,9 @@ from google.adk.models.llm_response import LlmResponse
 from agents.common.util import user_query
 
 from agents.doc_qa.rag import DocRetriever
-from agents.common.report import render_doc_qa, render_enveloped, compose_envelope
+from agents.common.report import render_doc_qa
 from agents.doc_qa.followup import resolve_notice, answer_from_notice, render_followup
 from agents.doc_qa.rag import DocQAPlan
-from agents.common.util import save_markdown
 
 
 MODEL = adk_model()  # Claude Sonnet 5.5 (agents/common/llm.py)
@@ -43,9 +42,7 @@ def before_model_callback(
     1) 사용자 메시지에서 query 텍스트 추출
     2) payload = _handle(query)
     3) body_md = render_doc_qa(query, payload)
-    4) saved = save_markdown(query, 'doc_qa', body_md)
-    5) md = render_enveloped('doc_qa', query, payload, saved)
-    6) LlmResponse로 반환 (예외 발생 시 간단 메시지)
+    4) LlmResponse로 반환 (예외 발생 시 간단 메시지). 파일로 저장하지 않는다 (검토서만 저장)
     """
 
     try:
@@ -58,16 +55,12 @@ def before_model_callback(
                 res = answer_from_notice(query, notice)
                 if res is not None:
                     md = render_followup(query, res)
-                    saved = save_markdown(query=query, route="doc_qa", markdown=md)
-                    return LlmResponse(content=types.Content(
-                        parts=[types.Part(text=compose_envelope("doc_qa", query, md, saved))], role="model"))
+                    return LlmResponse(content=types.Content(parts=[types.Part(text=md)], role="model"))
                 query = f"{notice.get('title', '')} {query}"   # 원문 캐시가 없으면 공고명을 붙여 RAG 검색
 
             payload = _handle(query)
 
-            body_md = render_doc_qa(query, payload)
-            saved = save_markdown(query=query, route="doc_qa", markdown=body_md)
-            md = render_enveloped(kind="doc_qa", query=query, payload=payload, saved_path=saved)
+            md = render_doc_qa(query, payload)
 
             return LlmResponse(
                 content=types.Content(

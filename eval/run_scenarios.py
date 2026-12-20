@@ -38,7 +38,7 @@ def answer_part(reply: str, query: str) -> str:
     - 거절 문구가 있으면 빈 문자열 (거절이 정답인 턴은 check.any에 거절 문구를 넣어 별도 처리)"""
     if "## 답변" in reply:
         reply = reply.split("## 답변", 1)[1]
-    elif "# DocQA – RAG 요약" in reply:
+    elif "# 문서 답변" in reply:
         reply = ""                                     # 게이트가 거절해 답변 구간이 없음
     reply = reply.split("## 근거")[0].split("**근거 (원문 인용)**")[0]
     keep = [l for l in reply.splitlines()
@@ -87,7 +87,7 @@ async def run_scenario(sc, root):
         chk = t.get("check") or {}
         body = answer_part(reply, t["q"])
         expects_refusal = any(r in " ".join(chk.get("any", [])) for r in ("근거를 찾지 못했습니다", "확인되지"))
-        refused = any(r in reply for r in REFUSALS) or (not body.strip() and "# DocQA" in reply)
+        refused = any(r in reply for r in REFUSALS) or (not body.strip() and "# 문서 답변" in reply)
         hay = reply if expects_refusal else body
         content_ok = (not chk.get("any") or any(k in hay for k in chk["any"])) and \
                      not any(k in hay for k in chk.get("none", [])) and (expects_refusal or not refused)
