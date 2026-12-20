@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-NoticeReview: 정부사업 공고 에이전트 (탐색 → 상위 N건 분석 → 보고서 → 요청 시 Slack 공유)
-- 질의를 받아 search.py의 NoticeFinder.handle 호출 (수집 → 코드 판정 → AI 판정)
-- 검토서 모델(report.build_report_model) 하나로 화면(.md)·Word(.docx)·Slack 요약을 만든다 → 판정·숫자가 어긋나지 않음
-- 파일 저장(.md + .docx) → session state 저장 → LlmResponse 반환
+NoticeReview: 공고 에이전트 — 단계별 제공 (D20)
+  ① 검색 → 후보 목록 최대 5건: 금액·계약 방식·평가 비율·공동수급·마감 + 1차 자격 점검(지역·면허·마감, AI 없음·$0)
+  ② "2번 자세히" → 고른 공고만 AI 판정 (판정을 가른 조건·할 일·참여 준비)
+  ③ "1, 2번 보고서 만들어줘" → 결재용 검토서 (.md + Word 저장, Slack에서는 요약 + Word 첨부)
+- 검토서 모델(report.build_report_model) 하나로 화면·Word·Slack 요약을 만든다 → 판정·숫자가 어긋나지 않음
 - "슬랙으로 보내줘" 같은 요청이면 검색하지 않고 마지막 검토서를 공유 (요약 메시지 + .docx 첨부)
 """
 
@@ -24,7 +25,7 @@ from agents.common.util import user_query
 from agents.notice_review.search import NoticeFinder
 # 공용 렌더/저장/스키마
 from agents.common.util import save_markdown, PROCESSED_DIR
-from agents.common.report import (render_notice_list, render_notice_report, build_report_model,
+from agents.common.report import (render_candidate_list, render_notice_report, build_report_model,
                                    render_slack_summary)
 from agents.notice_review.search import NoticePlan
 from agents.common.slack import share_report
@@ -43,6 +44,8 @@ STATE_SLACK_SUMMARY = "notice_last_slack_summary"
 STATE_REPORT_TITLE = "notice_last_report_title"
 STATE_NOTICES = "notice_last_notices"   # DocQA가 "1번 공고" 같은 지시어를 풀 때 사용
 STATE_SLACK_THREAD = "slack_thread"     # Slack 챗봇(slack_bot/app.py)이 세션을 만들 때 넣음
+STATE_CANDIDATES = "notice_candidates"  # 마지막 검색의 후보 목록 (판정하면 analysis가 채워짐)
+STATE_QUERY = "notice_last_query"
 
 
 FOLLOWUP_FIELDS = ("joint_bid", "required_docs", "qualification", "license_required", "track_record_req", "staff_req",
@@ -62,8 +65,82 @@ def notice_for_followup(rank: int, it: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _handle(query: str) -> Dict[str, Any]:
-    plan = NoticePlan(nipa_topk=3, bizinfo_topk=2, web_topk=2, use_web_fallback=True)
+    """검색 → 후보 목록 (단계별 제공의 1단계, D20)"""
+    plan = NoticePlan(nipa_topk=3, bizinfo_topk=2, web_topk=2, use_web_fallback=True, mode="list")
     return NoticeFinder().handle(query, plan)
+
+
+# "2번 자세히", "1, 3번 판정해줘", "2번 우리 들어갈 수 있어?"
+DETAIL_REQUEST = re.compile(r"자세히|상세|판정|분석|검토|들어갈\s*수|참여\s*가능|가능한지|되나|돼\?|Go", re.I)
+# "보고서 만들어줘", "2, 3번 검토서 뽑아줘", "결재용 워드로"
+REPORT_REQUEST = re.compile(r"(보고서|검토서|결재|워드|word).{0,12}(만들|작성|뽑|줘|부탁|생성|정리)|(보고서|검토서)\s*[.!?]?\s*$", re.I)
+
+
+def _picked_numbers(query: str):
+    """'1, 3번', '2번이랑 4번', '2번' → [1, 3] / [2, 4] / [2]"""
+    return sorted({int(n) for n in re.findall(r"(?<!\d)(\d{1,2})(?=\s*(?:번|,|와|과|및|하고|이랑|랑))", query or "")})
+
+
+def _analyze_picked(cands, nums, state):
+    """고른 공고만 AI 판정 (이미 판정한 공고는 그대로). 판정 결과를 세션에 저장해 후속 질문·보고서가 쓰게 한다"""
+    from agents.notice_review.analyze import load_profile
+    from agents.notice_review.search import analyze_item
+    from concurrent.futures import ThreadPoolExecutor
+
+    profile = load_profile(NoticePlan().profile)
+    picked = [it for it in cands if it.get("list_rank") in nums]
+    todo = [it for it in picked if not it.get("analysis")]
+    if todo:
+        with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
+            for it, res in zip(todo, ex.map(lambda x: analyze_item(x, profile), todo)):
+                it["analysis"] = res
+    if state is not None:
+        state[STATE_CANDIDATES] = cands
+        state[STATE_NOTICES] = [notice_for_followup(it.get("list_rank"), it) for it in cands]
+        if len(picked) == 1:
+            state["notice_last_referenced"] = picked[0].get("list_rank")
+    return picked
+
+
+def _detail(query, cands, nums, state) -> str:
+    from agents.common.report import render_notice_detail
+    picked = _analyze_picked(cands, nums, state)
+    if not picked:
+        return f"목록에 없는 번호입니다. 1~{len(cands)}번 중에서 골라 주세요."
+    return render_notice_detail(query, {"items": picked, "analysis_meta": {}})
+
+
+def _make_report(query, cands, nums, state) -> str:
+    """보고서: 번호를 말하면 그 공고들, 아니면 지금까지 판정한 공고들. 판정 안 한 공고는 이때 판정"""
+    targets = nums or [it.get("list_rank") for it in cands if it.get("analysis")]
+    if not targets:
+        return "어느 공고로 보고서를 만들까요? 번호로 알려 주세요. (예: \"1, 3번 보고서 만들어줘\")"
+    picked = _analyze_picked(cands, targets, state)
+    from agents.notice_review.analyze import load_profile
+    base_q = (state or {}).get(STATE_QUERY) or query
+    payload = {"items": picked, "analysis_meta": {
+        "profile": load_profile(NoticePlan().profile).get("name"), "candidates": len(cands),
+        "models": sorted({(it["analysis"] or {}).get("model") for it in picked if (it.get("analysis") or {}).get("model")}),
+        "cost_usd": round(sum(((it["analysis"] or {}).get("meta") or {}).get("cost_usd", 0) or 0 for it in picked), 4),
+        "llm_skipped": sum(1 for it in picked if (it.get("analysis") or {}).get("status") == "hard_rule")}}
+    model = build_report_model(base_q, payload)
+    body_md = render_notice_report(base_q, payload, model=model)
+    saved = save_markdown(query=base_q, route="notice", markdown=body_md)
+    note = ""
+    docx_path = None
+    try:
+        from agents.common.report import render_docx
+        docx_path = render_docx(model, Path(saved).with_suffix(".docx"))
+        note = f"\n> 결재용 Word 검토서: `{docx_path}`"
+    except Exception as e:
+        note = f"\n> ⚠️ Word 파일 생성 실패: {str(e)[:120]}"
+    if state is not None:
+        state[STATE_REPORT_MD] = body_md
+        state[STATE_REPORT_PATH] = saved
+        state[STATE_DOCX_PATH] = docx_path
+        state[STATE_SLACK_SUMMARY] = render_slack_summary(model)
+        state[STATE_REPORT_TITLE] = model["title"]
+    return body_md.strip() + "\n" + note
 
 
 def _latest_report_file() -> Optional[Path]:
@@ -121,35 +198,28 @@ def before_model_callback(
         if SLACK_REQUEST.search(query):
             return _respond(_send_last_report(state))
 
-        # 1) 탐색 + 상위 N건 분석
+        cands = state.get(STATE_CANDIDATES) if state is not None else None
+        nums = _picked_numbers(query)
+
+        # 2) "보고서 만들어줘" → 고른(또는 이미 판정한) 공고로 결재용 검토서
+        if cands and REPORT_REQUEST.search(query):
+            return _respond(_make_report(query, cands, nums, state))
+
+        # 3) "2번 자세히", "1, 3번 판정해줘" → 그 공고만 AI 판정
+        if cands and nums and DETAIL_REQUEST.search(query):
+            return _respond(_detail(query, cands, nums, state))
+
+        # 1) 새 검색 → 후보 목록 (AI 판정 없이 1차 자격 점검만, 약 10초·$0)
         payload = _handle(query)
-        model = None
-        if payload.get("analysis_meta"):
-            model = build_report_model(query, payload)
-            body_md = render_notice_report(query, payload, model=model)
-        else:  # 분석을 끈 경우(NOTICE_DETAIL_TOPK=0) 기존 표
-            body_md = render_notice_list(query, payload)
-        saved = save_markdown(query=query, route="notice", markdown=body_md)
-        docx_path, docx_note = None, ""
-        if model and model["cards"]:
-            try:   # Word 파일 실패가 검토서 응답을 막지 않도록
-                from agents.common.report import render_docx
-                docx_path = render_docx(model, Path(saved).with_suffix(".docx"))
-                docx_note = f"\n> 결재용 Word 검토서: `{docx_path}`"
-            except Exception as e:
-                docx_note = f"\n> ⚠️ Word 파일 생성 실패: {str(e)[:120]}"
-
-        # 2) 다음 턴(Slack 전송, DocQA 후속 질문)을 위해 state에 보관 (JSON 직렬화 가능한 값만)
+        items = payload.get("items") or []
+        for i, it in enumerate(items, 1):
+            it["list_rank"] = i
         if state is not None:
-            state[STATE_REPORT_MD] = body_md
-            state[STATE_REPORT_PATH] = saved
-            state[STATE_DOCX_PATH] = docx_path
-            state[STATE_SLACK_SUMMARY] = render_slack_summary(model) if model else body_md[:3000]
-            state[STATE_REPORT_TITLE] = model["title"] if model else "공고 분석 보고서"
-            state[STATE_NOTICES] = [notice_for_followup(i, it)
-                                    for i, it in enumerate([x for x in payload.get("items", []) if x.get("analysis")], 1)]
-
-        return _respond(body_md.strip() + "\n" + docx_note)
+            state[STATE_CANDIDATES] = items
+            state[STATE_QUERY] = query
+            state[STATE_NOTICES] = [notice_for_followup(i, it) for i, it in enumerate(items, 1)]
+            state["notice_last_referenced"] = None
+        return _respond(render_candidate_list(query, payload, slack=bool(state and state.get(STATE_SLACK_THREAD))))
     except Exception as e:
         return _respond(f"NoticeReview 에러: {e}")
 
@@ -157,8 +227,8 @@ def before_model_callback(
 notice_review_agent = Agent(
     name="NoticeReviewAgent",
     model=MODEL,
-    description="나라장터 입찰·정부 지원사업 공고 탐색, 상위 공고의 자격·마감·규모를 회사 정보와 대조한 참여 판정(Go/No-Go) 검토서, 검토서 Slack 공유",
-    instruction="질의로 공고를 찾아 상위 공고를 분석하고 보고서를 만든다. Slack 공유 요청이면 마지막 보고서를 전송한다.",
+    description="나라장터 입찰·정부 지원사업 공고 검색(후보 목록), 고른 공고의 참여 판정(Go/No-Go, 'N번 자세히'), 결재용 검토서 작성('보고서 만들어줘'), 검토서 Slack 공유",
+    instruction="검색이면 후보 목록, 'N번 자세히'면 그 공고 판정, '보고서'면 결재용 검토서, Slack 공유 요청이면 마지막 검토서를 전송한다.",
     tools=[],
     before_model_callback=before_model_callback,
     # 답변 후 다음 질문은 다시 오케스트레이터가 라우팅하도록 (ADK 기본값은 넘겨받은 에이전트가 계속 응답)

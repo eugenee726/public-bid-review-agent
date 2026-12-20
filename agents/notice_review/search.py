@@ -35,6 +35,9 @@ class NoticePlan:
     use_pps: bool = True
     pps_lookback_days: int = 21     # 최근 N일 공고 (API 조회 기간 최대 7일 → 7일 단위로 나눠 조회)
     pps_topk: int = 15              # 랭킹 후보로 넣을 최대 입찰 건수
+    # 단계별 제공: "list" = 후보 목록 + 1차 자격 점검만 (AI 없음), "analyze" = 상위 N건 AI 판정 (평가·기존 방식)
+    mode: str = "analyze"
+    list_k: int = 5
 
 
 def _set_source_topk(plan: NoticePlan) -> NoticePlan:
@@ -125,6 +128,15 @@ class NoticeFinder:
         except Exception:
             ranked = norm  # 최소한 정규화된 순서 그대로라도
 
+        # 목록 모드: AI 분석 없이 후보 k건 + 1차 자격 점검만 (상세 판정은 사용자가 고른 공고만)
+        if plan.mode == "list":
+            from .analyze import load_profile
+            cands, expired = screen_candidates(ranked, load_profile(plan.profile), k=plan.list_k)
+            return {"type": "gov_notices", "mode": "list", "query": query, "scope": scope, "items": cands,
+                    "analysis_meta": {"candidates": len(ranked), "expired_skipped": expired,
+                                      "profile": load_profile(plan.profile).get("name")},
+                    "source_errors": source_errors}
+
         # 5) 상위 N건 상세 분석 (나머지 건은 외부 호출 0회)
         analyzed_meta = {}
         if plan.analyze_topk > 0 and ranked:
@@ -195,6 +207,24 @@ def _registration_closed(it: Dict[str, Any], now: datetime) -> bool:
             except ValueError:
                 continue
     return False
+
+
+def screen_candidates(ranked: List[Dict[str, Any]], profile: Dict[str, Any], k: int = 5,
+                      now: Optional[datetime] = None):
+    """목록 단계: 자격등록 마감 지난 공고를 빼고 상위 k건만, 입찰은 나라장터 정보로 1차 자격 점검(지역·면허·마감, AI 없음·$0).
+    반환: (후보 목록, 마감 지나 제외한 건수)"""
+    from . import hard_rules
+    from .pps_api import get_limits
+
+    now = now or datetime.now()
+    expired = sum(1 for it in ranked if _registration_closed(it, now))
+    live = [it for it in ranked if not _registration_closed(it, now)][:k]
+    for it in live:
+        if it.get("notice_type") == "bid":
+            b = it.get("bid") or {}
+            it["limits"] = it.get("limits") or get_limits(b.get("bid_no", ""), b.get("bid_ord") or "000")
+            it["screen"] = hard_rules.check(it, it["limits"], profile, now=now)
+    return live, expired
 
 
 def _analyze_top(ranked: List[Dict[str, Any]], plan: NoticePlan):

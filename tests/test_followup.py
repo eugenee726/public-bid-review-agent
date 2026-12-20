@@ -64,6 +64,16 @@ class TestResolve(unittest.TestCase):
         self.assertIsNone(expand_pending("2번 공고 배점은?", "제출 서류"))
         self.assertIsNone(expand_pending("2번", None))
 
+    def test_staged_flow_intents(self):
+        from agents.notice_review.agent import DETAIL_REQUEST, REPORT_REQUEST, _picked_numbers
+        self.assertEqual(_picked_numbers("1, 3번 판정해줘"), [1, 3])
+        self.assertEqual(_picked_numbers("2번이랑 4번 자세히"), [2, 4])
+        self.assertTrue(DETAIL_REQUEST.search("2번 자세히"))
+        self.assertTrue(DETAIL_REQUEST.search("3번 우리 들어갈 수 있어?"))
+        self.assertTrue(REPORT_REQUEST.search("보고서 만들어줘"))
+        self.assertTrue(REPORT_REQUEST.search("2, 3번 검토서 뽑아줘"))
+        self.assertFalse(REPORT_REQUEST.search("2번 제출 서류 뭐야?"))
+
     def test_out_of_range_or_no_state(self):
         self.assertIsNone(resolve_notice("5번 공고 자격", N))
         self.assertIsNone(resolve_notice("1번 공고 자격", None))

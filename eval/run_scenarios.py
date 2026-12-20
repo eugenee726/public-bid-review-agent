@@ -108,16 +108,17 @@ async def run_scenario(sc, root):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ids", default="")
+    ap.add_argument("--data", default="scenarios_v2", help="scenarios_v2 (단계별 제공) | scenarios (v1, 기록)")
     a = ap.parse_args()
     ids = [x for x in a.ids.split(",") if x]
 
     from orchestrator.bid_review_orchestrator.agent import root_agent
     slack_calls = _dry_run_slack()
-    scs = [s for s in load_jsonl(DATA_DIR / "scenarios.jsonl") if not ids or s["id"] in ids]
+    scs = [s for s in load_jsonl(DATA_DIR / f"{a.data}.jsonl") if not ids or s["id"] in ids]
     turns = []
     for sc in scs:
         turns += asyncio.run(run_scenario(sc, root_agent))
-    tdf = save_csv(turns, "scenarios_turns.csv")
+    tdf = save_csv(turns, "scenarios_turns.csv" if a.data == "scenarios" else f"{a.data}_turns.csv")
 
     res = []
     for sid, g in tdf.groupby("scenario", sort=False):
@@ -127,7 +128,7 @@ def main():
                     "human": "", "latency_s": round(g["latency_s"].sum(), 1),
                     "fail_reason": " / ".join(f"턴{r.turn}: " + ("담당 " + r.agent if not r.agent_ok else "내용")
                                               for r in g.itertuples() if not r.turn_ok)})
-    sdf = save_csv(res, "scenarios_summary.csv")
+    sdf = save_csv(res, "scenarios_summary.csv" if a.data == "scenarios" else f"{a.data}_summary.csv")
     from collections import Counter
     c = Counter(sdf["auto"])
     print(f"\n== 업무 시나리오 {len(sdf)}개 (자동 판정, 사람 확인 전) ==")
