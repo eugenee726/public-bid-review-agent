@@ -5,7 +5,7 @@
 > - AI는 자유 문장이 아니라 정해진 JSON으로 답하고, 그 JSON의 항목이 검토서의 칸과 1:1로 이어진다.
 > - 오류·원문 없음·코드 탈락은 모두 "조건부 Go 또는 No-Go + 이유"로 끝나며, 조용히 빈 결과가 되지 않는다.
 
-- 근거 코드: `slack_bot/app.py` (`Guard`, `AgentBridge`), `orchestrator/bid_review_orchestrator/` (라우팅 프롬프트), `agents/notice_review/agent.py` (단계별 제공), `agents/notice_review/analyze.py` (`build_schema`, `postprocess`), `agents/common/report.py` (`build_report_model`), `agents/doc_qa/followup.py`, `agents/market_trend/research.py`
+- 근거 코드: `slack_bot/app.py` (`Guard`, `AgentBridge`), `orchestrator/bid_review_orchestrator/` (라우팅 프롬프트), `agents/common/smalltalk.py` (인사·짧은 반응), `agents/notice_review/agent.py` (단계별 제공), `agents/notice_review/intent.py` (요청 해석), `agents/notice_review/analyze.py` (`build_schema`, `postprocess`), `agents/common/report.py` (`build_report_model`), `agents/doc_qa/followup.py`, `agents/market_trend/research.py`
 
 ## 참여자
 
@@ -13,8 +13,9 @@
 |---|---|---|
 | 담당자 | Slack 사용자. 스레드 하나가 하나의 검토 대화 | – |
 | Slack 봇 | 허용 채널·하루 한도·중복 요청 검사 후 전달 (6장) | – |
-| 오케스트레이터 | 요청을 담당 에이전트로 배정, 범위 밖 요청은 안내 | Claude Sonnet 5.5 |
+| 오케스트레이터 | 요청을 담당 에이전트로 배정, 범위 밖 요청은 안내. 인사·짧은 반응은 AI 호출 전에 규칙으로 안내 | Claude Sonnet 5.5 |
 | 공고 검토 에이전트 | 목록 · 자세히 · 검토서 3단계 | 판정은 Claude Opus 5.5 |
+| 요청 해석 | 공고 검토 안에서 "무슨 동작·몇 번 공고"인지 결정. 분명한 요청은 규칙, 공고 이름·발주기관·"그 공고"로 가리키면 AI가 정해진 형식으로 답하고 코드가 번호를 검사 | 규칙 → Claude Haiku 5.5 |
 | 룰 엔진 | 코드 판정(R0)과 검증(R1~R4). AI를 쓰지 않음 | 없음 |
 | 외부 데이터 | 나라장터 OpenAPI, 공고 첨부, 기업마당·NIPA | – |
 | 사내 자료 검색 | 실적·인력·인증 문서에서 근거 조각 검색 | 임베딩만 사용 |
@@ -57,6 +58,7 @@ sequenceDiagram
     participant L as Claude Opus
 
     U->>N: "2번 자세히" (오케스트레이터 경유)
+    N->>N: 요청 해석: 무슨 동작·몇 번 공고 (번호가 없으면 이름·지시어 해석, 못 정하면 되묻기)
     N->>R: 코드 판정 R0
     alt 불가 조건 있음
         R-->>N: No-Go + 사유
@@ -82,7 +84,23 @@ sequenceDiagram
     end
 ```
 
-입찰 평가 기준 약 43초, $0.24. 같은 입력이면 판정 캐시로 $0.
+입찰 평가 기준 약 43초, $0.24. 같은 입력이면 판정 캐시로 $0. 여러 건("전부 판정해줘", "1~3번 판정해줘")은 최대 4건씩 동시에 판정해 판정 목록(공고마다 판정 · 핵심 사유 한 줄)으로 답한다 (5건 약 1.5분).
+
+**대상 공고 해석** (D25): 후보 목록이 있는 대화에서 공고 검토 에이전트는 먼저 "무슨 동작·몇 번 공고"인지 정한다.
+
+```mermaid
+flowchart LR
+    A["사용자 말"] --> B{"번호·'전부'·'목록 다시'·'~ 찾아줘'처럼<br/>규칙으로 분명한가"}
+    B -- "예" --> X["실행: 판정 · 보고서 · 조사 · 목록 · 새 검색"]
+    B -- "아니오" --> C{"공고 이름이<br/>거의 그대로 있나"}
+    C -- "예" --> X
+    C -- "아니오" --> D["Haiku: 후보 목록 + 직전 공고를 보고<br/>{동작, 대상 번호} JSON"]
+    D --> E{"코드 검사<br/>번호가 목록에 있나"}
+    E -- "예" --> X
+    E -- "아니오 / 모호" --> F["새로 검색하지 않고 번호 되묻기<br/>다음 말이 '3번'뿐이어도 원래 동작으로"]
+```
+
+AI 호출이 실패하면 규칙으로 물러선다(판정·보고서를 원하는 말이면 되묻기, 아니면 새 검색). 해석 1회 약 $0.0002 · 1~2.5초.
 
 ## 3. 3단계: 검토서와 공유
 
@@ -178,7 +196,7 @@ sequenceDiagram
     participant L as Claude Sonnet
 
     U->>D: "공동수급 돼?" (오케스트레이터 경유)
-    D->>D: 대상 공고 결정 (번호 → 직전 공고 → 여러 건이면 되묻기)
+    D->>D: 대상 공고 결정 (번호 → 공고 이름 → 직전 공고 → 여러 건이면 되묻기)
     alt 검토서에 뽑아 둔 항목과 일치
         D-->>U: 저장된 값 + 원문 인용 (AI 호출 없음)
     else 세부 질문 (배점 · 양식 · 기한)
