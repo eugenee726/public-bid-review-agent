@@ -1,0 +1,12 @@
+﻿category,mean,count
+agency,0.0,2
+ambiguous,1.0,1
+bare,1.0,1
+demonstrative,0.0,2
+list,0.0,1
+multi,0.0,1
+new_search,0.0,1
+not_in_list,0.0,1
+ordinal,0.0,1
+title_part,0.0,2
+typo,0.3333333333333333,3

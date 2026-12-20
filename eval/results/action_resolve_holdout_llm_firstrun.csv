@@ -1,0 +1,17 @@
+﻿id,category,query,expected,pred,via,correct,consistent,all_preds,reason
+h01,typo,과기부 데이타 품질 컨설팅 그거 우리 되는지 봐봐,detail[3],detail[3],llm,True,True,detail[3]|detail[3]|detail[3],과기부 데이터 품질 컨설팅은 3번 공고로 특정되며 참여 가능 여부 판정 요청이다.
+h02,typo,피지컬 ai 공동활용 플랫폼 판정 ㄱㄱ,detail[5],detail[5],title,True,True,detail[5]|detail[5]|detail[5],
+h03,typo,dt연계 환경구축은 어때? 참여 가능?,detail[2],detail[2],llm,True,True,detail[2]|detail[2]|detail[2],'DT 연계용 데이터 연동 환경 구축' 공고의 참여 가능 여부를 묻는 요청임
+h04,demonstrative,좋아 그럼 그걸로 결재 올릴 문서 써줘,report[3],report[3],llm,True,True,report[3]|report[3]|report[3],"사용자가 결재용 문서 작성을 요청했고, 지시어 '그걸로'가 last_referenced 3번을 가리킴."
+h05,ordinal,두번째랑 네번째 비교해서 판정해줘,"detail[2, 4]","detail[2, 4]",llm,True,True,"detail[2, 4]|detail[2, 4]|detail[2, 4]",사용자가 2번과 4번을 지목해 판정을 요청함
+h06,agency,한국데이터산업진흥원 사업 들어갈수있어?,detail[4],detail[4],llm,True,True,detail[4]|detail[4]|detail[4],발주기관 한국데이터산업진흥원으로 4번 공고를 지목하고 참여 가능 여부를 묻고 있음
+h07,title_part,유지관리 용역 쪽 이전에 누가 했는지 좀 알아봐,research[1],research[1],llm,True,True,research[1]|research[1]|research[1],유지관리 용역 공고(1번)의 이전 수행사 등 배경 조사 요청
+h08,not_in_list,행안부 데이터 품질 진단 사업도 있던데 그건 판정해줘,search[],ask[],llm,False,False,ask[]|ask[]|search[],행안부 공고는 목록에 없고 3번(과기정통부)과 혼동될 수 있어 대상을 확정할 수 없음
+h09,new_search,이거 말고 정보시스템 감리 입찰은?,search[],search[],llm,True,True,search[]|search[]|search[],목록에 없는 정보시스템 감리 공고를 새로 찾아 달라는 요청
+h10,list,앞에서 보여준 리스트 한번만 더,list[],list[],llm,True,True,list[]|list[]|list[],사용자가 이미 받은 후보 목록을 다시 보여 달라고 요청함
+h11,ambiguous,구축 사업 판정해줘,ask[],ask[],llm,True,True,ask[]|ask[]|ask[],'구축' 공고가 2·4·5번 등 여러 건이라 대상을 특정할 수 없음
+h12,title_part,챗봇 말고 분류 시스템 고도화 쪽 판정,detail[4],detail[4],llm,True,True,detail[4]|detail[4]|detail[4],'분류 시스템 고도화' 공고(4번)의 판정을 요청함
+h13,demonstrative,거기 발주처 최근 뉴스 있어?,research[1],research[1],llm,True,True,research[1]|research[1]|research[1],마지막 참조 공고 1번 발주기관의 최근 뉴스를 묻는 배경 조사 요청
+h14,multi,민원 두 건 다 판정해줘,"detail[3, 4]","detail[1, 2, 3, 4, 5]",rule,False,True,"detail[1, 2, 3, 4, 5]|detail[1, 2, 3, 4, 5]|detail[1, 2, 3, 4, 5]",
+h15,bare,판정한 것들로 보고서 뽑아줘,report[],report[],rule,True,True,report[]|report[]|report[],
+h16,agency,서울시 공고 우리 지원 돼?,detail[3],detail[3],llm,True,False,detail[3]|ask[]|ask[],서울특별시 발주 공고(번호 3)의 참여 가능 여부를 묻고 있음

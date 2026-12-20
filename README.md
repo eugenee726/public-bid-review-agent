@@ -61,6 +61,7 @@ orchestrator/
 agents/
   notice_review/             NoticeReviewAgent — 공고 찾기·판정·검토서·공유
     search.py                  실행 순서: 수집 → 코드 판정 → AI 판정 → 순위
+    intent.py                  "앞서 본 과기정통부 건 판정해줘" → 무슨 동작·몇 번 공고인지 해석 (규칙 → Haiku, 못 정하면 되묻기)
     pps_api.py                 나라장터 입찰 API
     grant_sources.py           기업마당·NIPA 지원사업 수집
     hard_rules.py              코드 판정 (지역·면허·마감)
@@ -78,7 +79,7 @@ config/
   criteria/                  판정 기준 (bid.json: 입찰, grant.json: 지원사업)
 data/raw/company/            가상 사내 자료 6종 (회사소개·실적·인력·인증·과거 제안 2건)
 eval/                        평가 (정답셋·실행 스크립트·결과·사람 검수 시트)
-tests/                       단위 테스트 114개 (API 호출 없음)
+tests/                       단위 테스트 124개 (API 호출 없음)
 docs/                        보고서 · 기획서 · 설계 문서 4종(01~04) · 평가 결과 · 설계 판단 기록
 ```
 
@@ -108,7 +109,7 @@ python -m eval.run_company_qa --write-gate                                      
 
 **② 개발용 웹 화면** — `adk web orchestrator` (또는 `python -m google.adk.cli web orchestrator`) → 브라우저에서 `bid_review_orchestrator` 선택. 어느 에이전트가 답했는지 보인다.
 
-테스트: `python -m unittest discover tests` (114개, API 호출 없음)
+테스트: `python -m unittest discover tests` (124개, API 호출 없음)
 
 ## 기여 범위
 - **1차 (2025.11, KT 에이블스쿨 팀 과제, 기여도 20%)**: 교육 과정이 제공한 에이전트 뼈대 위에서 에이전트 구조·코드 수정. 당시 구조와 한계는 [기획서 부록](docs/proposal.md#부록-1차-팀-과제-2025-11)

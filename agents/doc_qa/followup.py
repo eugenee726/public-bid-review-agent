@@ -29,10 +29,53 @@ _NOTICE_TOPIC = re.compile(r"서류|제출|공동\s*수급|공동\s*계약|컨�
 _COMPANY_CUE = re.compile(r"우리|당사|저희|회사|보유|사내|직원|몇\s*명")
 
 
+# 공고 이름으로 가리키기 ("앞서 조사한 '2027년 과기정통부 데이터 품질관리 … 컨설팅 사업' 판정해줘") — 실사용에서 실측 (D25)
+_TITLE_GENERIC = {"사업", "용역", "공고", "입찰", "및", "등", "관련", "의"}
+
+
+def _norm_title(t: str) -> str:
+    import unicodedata
+    return re.sub(r"[^0-9a-z가-힣]", "", unicodedata.normalize("NFKC", t or "").lower())
+
+
+def match_title(query: str, notices: Optional[List[Dict[str, Any]]]) -> Tuple[Optional[Dict[str, Any]], bool]:
+    """질문에 공고 이름(전체 또는 핵심 단어 대부분)이 들어 있으면 그 공고. 반환: (공고 또는 None, 애매해서 되물어야 하는가)
+    - 이름 전체가 들어 있으면 그 공고
+    - 아니면 이름의 단어(2자 이상, '사업·용역' 같은 일반어 제외) 중 3개 이상·60% 이상이 질문에 있으면 후보.
+      7자 이상 고유 단어(예: 'AI데이터안심활용센터') 하나가 일치해도 후보. 후보가 둘 이상이고 점수가 비슷하면 연결하지 않고 되묻는다 (엉뚱한 공고로 연결하는 것보다 안전)"""
+    q = _norm_title(query)
+    if not notices or len(q) < 4:
+        return None, False
+    full = [n for n in notices if len(_norm_title(n.get("title"))) >= 6 and _norm_title(n.get("title")) in q]
+    if len(full) == 1:
+        return full[0], False
+    if len(full) > 1:
+        return max(full, key=lambda n: len(_norm_title(n.get("title")))), False   # 더 긴(구체적인) 이름
+    scored = []
+    for n in notices:
+        toks = {_norm_title(w) for w in re.split(r"[\s·,()\[\]/]+", n.get("title") or "")}
+        toks = {t for t in toks if len(t) >= 2 and t not in _TITLE_GENERIC}
+        if not toks:
+            continue
+        hits = [t for t in toks if t in q]
+        ratio = len(hits) / len(toks)
+        if len(hits) >= 3 and ratio >= 0.6:
+            scored.append((ratio, n))
+        elif any(len(t) >= 7 for t in hits):   # 'AI데이터안심활용센터'처럼 길고 고유한 이름 한 단어
+            scored.append((max(ratio, 0.6), n))
+    if not scored:
+        return None, False
+    scored.sort(key=lambda x: -x[0])
+    if len(scored) > 1 and scored[0][0] - scored[1][0] < 0.15:
+        return None, True
+    return scored[0][1], False
+
+
 def resolve_target(query: str, notices: Optional[List[Dict[str, Any]]],
                    last_rank: Optional[int] = None) -> Tuple[Optional[Dict[str, Any]], bool]:
     """질의가 가리키는 공고. 반환: (공고 또는 None, 되물어야 하는가)
-    1) "2번 공고", "두 번째" → 그 번호   2) "거기", "그 공고" → 직전에 물은 공고(없으면 1번)
+    1) "2번 공고", "두 번째" → 그 번호   1-1) 공고 이름(전체·핵심 단어 대부분) → 그 공고, 비슷한 게 여럿이면 되묻기
+    2) "거기", "그 공고" → 직전에 물은 공고(없으면 1번)
     3) 번호 없이 공고 주제(서류·공동수급·배점…)만 물으면 → 직전에 물은 공고 → 공고가 1건이면 그것 → 여럿이면 되묻기
     회사에 대한 질문("우리 실적")은 공고로 연결하지 않는다."""
     if not notices:
@@ -45,6 +88,9 @@ def resolve_target(query: str, notices: Optional[List[Dict[str, Any]]],
     if m:
         n = _ORDINAL[m.group(1)]
         return next((x for x in notices if x.get("rank") == n), None), False
+    t, ambiguous = match_title(query, notices)
+    if t or ambiguous:
+        return t, ambiguous
     last = next((x for x in notices if x.get("rank") == last_rank), None) if last_rank else None
     if _DEMONSTRATIVE.search(query) or _ANAPHORA.search(query):
         # 앞에서 물어본 공고가 있으면 그 공고, 없으면 보고서 1번(우선순위가 가장 높은 공고). 답변에 대상을 밝힌다

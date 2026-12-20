@@ -6,6 +6,7 @@
     router  : 오케스트레이터 라우팅 (매 턴 호출 → 지연이 중요)       ROUTER_MODEL
     analyze : 공고 필드 추출 + 적합도 판정 (오판 비용이 가장 큼)     ANALYZE_MODEL
     fetch   : web_fetch로 공고 원문 가져오기 (원문 확보만 하면 됨)  FETCH_MODEL
+    resolve : 공고 에이전트에서 '어느 공고·무슨 동작'인지 해석 (짧은 분류, D25)  RESOLVE_MODEL
     default : MarketTrend 요약, DocQA 답변 생성, 평가 데이터 생성 등          CLAUDE_MODEL
 - 모든 직접 호출은 data/logs/llm_usage.jsonl에 토큰·지연·추정 비용을 남긴다.
   (이전 버전은 usage를 버려서 건당 비용을 잴 수 없었음)
@@ -33,6 +34,7 @@ ROLE_MODELS = {
     "router": os.getenv("ROUTER_MODEL", CLAUDE_MODEL),
     "analyze": os.getenv("ANALYZE_MODEL", "claude-opus-5-5"),
     "fetch": os.getenv("FETCH_MODEL", "claude-sonnet-5-5"),
+    "resolve": os.getenv("RESOLVE_MODEL", "claude-haiku-5-5"),
 }
 ADK_MODEL_ID = f"anthropic/{ROLE_MODELS['router']}"
 
@@ -187,9 +189,12 @@ def claude_json(
     - prompt: 문자열 또는 content block 리스트(긴 원문 블록에 cache_control을 붙일 때)
     - with_meta=True면 (dict, meta) 반환. meta = 모델·토큰·지연·추정 비용.
     """
+    oc = {"format": {"type": "json_schema", "schema": schema}}
+    if effort:   # effort=None이면 보내지 않음 (짧은 분류용 작은 모델)
+        oc["effort"] = effort
     kwargs = dict(
         max_tokens=max_tokens,
-        output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+        output_config=oc,
         messages=[{"role": "user", "content": prompt}],
     )
     if system:

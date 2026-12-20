@@ -185,9 +185,9 @@ def render_research(res: Dict[str, Any]) -> str:
 
 def find_notice(query: str, state: Any) -> Tuple[Optional[Dict[str, Any]], bool]:
     """세션의 후보 목록·검토서 공고 중 질문이 가리키는 공고. (공고, 애매함)
-    번호("2번")나 지시어("그 공고", "거기")가 있을 때만 공고로 연결한다.
+    번호("2번")·지시어("그 공고", "거기")·공고 이름이 있을 때만 공고로 연결한다.
     → 목록이 있어도 "조달청 예산 늘었다는 기사 진짜야?" 같은 일반 동향 질문은 그대로 동향 검색"""
-    from agents.doc_qa.followup import _ANAPHORA, _DEMONSTRATIVE, _KOR_REF, _NUM_REF, resolve_target
+    from agents.doc_qa.followup import _ANAPHORA, _DEMONSTRATIVE, _KOR_REF, _NUM_REF, match_title, resolve_target
 
     if state is None or not RESEARCH_REQUEST.search(query or ""):
         return None, False
@@ -195,5 +195,5 @@ def find_notice(query: str, state: Any) -> Tuple[Optional[Dict[str, Any]], bool]
     if not notices:
         return None, False
     if not any(p.search(query) for p in (_NUM_REF, _KOR_REF, _DEMONSTRATIVE, _ANAPHORA)):
-        return None, False
+        return match_title(query, notices)   # 공고 이름으로 가리킨 경우 (D25)
     return resolve_target(query, notices, state.get("notice_last_referenced"))
