@@ -14,11 +14,11 @@
 
 **① "데이터 분석 관련 입찰 알아봐줘" → 후보 5건 (약 10초, $0)**
 
-<img src="docs/images/01_search.png" alt="검색 결과 후보 목록" width="820">
+<img src="docs/images/demo_search.png" alt="검색 결과 후보 목록" width="820">
 
 **② "해당 공고 보고서로 작성해줘" → Slack 요약 + 결재용 Word 검토서 첨부**
 
-<img src="docs/images/02_report_slack.png" alt="Slack 보고서 요약과 Word 첨부" width="820">
+<img src="docs/images/demo_report.png" alt="Slack 보고서 요약과 Word 첨부" width="820">
 
 판정 카드("2번 자세히"), 이어 묻기(제출 서류·공동수급), 발주기관 배경 조사는 [실행](#실행)의 Slack 사용 예 참고.
 
@@ -107,7 +107,7 @@ python -m eval.run_company_qa --write-gate                                      
 - 회사 자료 질문도 같은 스레드에서: `우리 정보보안기사 몇 명이야?`
 - `안녕`이라고 하면 물을 수 있는 것을 안내한다
 
-  <img src="docs/images/03_guide.png" alt="공고검토봇 안내" width="420">
+  <img src="docs/images/bot_guide.png" alt="공고검토봇 안내" width="420">
 - 봇에게 DM으로 물어도 된다. 내 PC에서 실행 중일 때만 답한다 (Socket Mode, 서버 불필요)
 - Slack 앱 설정: Socket Mode 켜기 + App-Level Token(`connections:write`) · Bot 권한 `app_mentions:read`, `chat:write`, `files:write`, `channels:history`, `im:history` · 이벤트 `app_mention`, `message.channels`, `message.im` · App Home의 Messages 탭 켜기 · 봇을 채널에 초대
 
