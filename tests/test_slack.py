@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest import mock
 
-from student.common import slack
+from agents.common import slack
 
 
 class TestSplit(unittest.TestCase):
@@ -67,7 +67,7 @@ class TestPost(unittest.TestCase):
 
 class TestSlackIntent(unittest.TestCase):
     def test_regex(self):
-        from student.day3.agent import SLACK_REQUEST
+        from agents.notice_review.agent import SLACK_REQUEST
         for q in ["보고서 슬랙으로 보내줘", "slack에 공유해줘", "이거 팀 슬랙에 올려줘", "공유해줘 슬랙으로"]:
             self.assertIsNotNone(SLACK_REQUEST.search(q), q)
         for q in ["슬랙 같은 협업툴 도입 지원사업 찾아줘", "AI 바우처 공고 찾아줘"]:

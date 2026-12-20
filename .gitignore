@@ -9,8 +9,6 @@ __pycache__/
 .claude/
 .DS_Store
 
-# Nested local repo copy
-/Industry-tailored-Agents/
 
 # 저작권 문서: 출처는 README 참고, 로컬에만 보관
 data/raw/**/*.pdf
@@ -27,3 +25,8 @@ eval/results/faithfulness_contexts.md
 # 공고 원문 캐시·LLM 사용량 로그 (런타임 산출물)
 data/cache/
 data/logs/
+
+# 실행할 때마다 생기는 검토서·리포트 출력 (예시는 docs/sample_report.md)
+data/processed/
+# OpenAI 교차 검수 호출 캐시
+eval/cache/review_model/

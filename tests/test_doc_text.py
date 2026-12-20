@@ -8,7 +8,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-from student.day3.impl import doc_text as D
+from agents.notice_review.impl import doc_text as D
 
 
 def _hwpx(paras):
@@ -59,7 +59,7 @@ class TestDocText(unittest.TestCase):
 
 class TestColloquialKeywords(unittest.TestCase):
     def test_colloquial_words_removed(self):
-        from student.day3.impl.pps_api import keywords_from_query as k
+        from agents.notice_review.impl.pps_api import keywords_from_query as k
         self.assertEqual(k("그럼 지금 올라온 데이터 플랫폼 구축 입찰 보여줘"), ["데이터", "플랫폼", "구축"])
         self.assertEqual(k("클라우드 전환 용역 입찰 찾아줘"), ["클라우드", "전환"])
         self.assertIn("AI", k("이번주 AI 구축 용역 입찰 뭐 있는지 보고 우리 들어갈 수 있는지 봐줘"))
@@ -67,7 +67,7 @@ class TestColloquialKeywords(unittest.TestCase):
 
 class TestBidDetailCachedForFollowup(unittest.TestCase):
     def test_merged_text_saved_under_notice_url(self):
-        from student.day3.impl import analyze as A
+        from agents.notice_review.impl import analyze as A
         notice = {"url": "https://g2b.test/notice/1", "bid": {"bid_no": "R26BK00000001"},
                   "attachments": [{"name": "공고문.hwpx", "type": "hwp", "url": "https://g2b.test/f1"}]}
         with tempfile.TemporaryDirectory() as d, \
@@ -81,7 +81,7 @@ class TestBidDetailCachedForFollowup(unittest.TestCase):
             self.assertIn("참가자격 원문", saved["text"])
 
     def test_duplicate_hwp_of_pdf_not_counted_unread(self):
-        from student.day3.impl import analyze as A
+        from agents.notice_review.impl import analyze as A
         notice = {"url": "", "bid": {"bid_no": "R1"},
                   "attachments": [{"name": "공고문.pdf", "type": "pdf", "url": "u1"},
                                   {"name": "공고문.hwpx", "type": "hwp", "url": "u2"}]}

@@ -34,10 +34,10 @@
 - **100%를 의심하기**: 1차 라우팅 평가 100%는 도메인이 갈라진 쉬운 세트였음을 확인하고, 경계 질문·멀티턴·되묻기를 넣은 세트로 다시 측정
 
 ### 데모 시나리오 (`adk web apps`) — 실제 출력 예: [docs/sample_report.md](docs/sample_report.md)
-1. `AI 바우처 관련 공고 찾아줘` → **Day3**: 상위 3건 분석 보고서 (판정·근거 인용·서류 체크리스트·원문 상태)
-2. `1번 공고 민간매칭 비율은?` → **Day2**: 보고서의 1번 공고 원문에서 인용 답변 (원문에 없으면 "확인되지 않음")
-3. `NIPA 내년 예산 늘었다던데 사실이야?` → **Day1**: 기관 동향
-4. `보고서 슬랙으로 보내줘` → **Day3**: Slack 전송 (요청할 때만)
+1. `AI 바우처 관련 공고 찾아줘` → **NoticeReview**: 상위 3건 분석 보고서 (판정·근거 인용·서류 체크리스트·원문 상태)
+2. `1번 공고 민간매칭 비율은?` → **DocQA**: 보고서의 1번 공고 원문에서 인용 답변 (원문에 없으면 "확인되지 않음")
+3. `NIPA 내년 예산 늘었다던데 사실이야?` → **MarketTrend**: 기관 동향
+4. `보고서 슬랙으로 보내줘` → **NoticeReview**: Slack 전송 (요청할 때만)
 5. `.env`의 `COMPANY_PROFILE=manufacturing_sme`로 1번 재실행 → 판정 차이 확인
 
 ---
@@ -55,11 +55,11 @@
 | 신뢰도 게이트 | 코퍼스 밖 질문 22건 중 통과(=근거 없는 답변 위험) | 13건 (README 0.32) | **3건 → 생성 단계에서 전부 거절** | 88건으로 임계값 스윕, 3구간 정책(답변 / 경고 / 거절) |
 | 답변 생성 | 답 없는 질문 거절 정확도 | 생성 단계 없음 | **100%** (22/22) | Claude 생성 + 문장별 [n] 인용 강제, 근거 없으면 정해진 문구로 거절 |
 | 답변 생성 | 인용 유효율 / Faithfulness(LLM 채점) | — | **100% / 100%** | 채점관 검증: 사실 오류를 하나씩 주입한 문장 15개를 **15개 모두 탐지**. 사람 블라인드 라벨(7문장, 진행 중)과의 불일치 2건은 모두 사람이 놓친 오류 주입 문장 |
-| Day1 | 티커 추출 정밀도 · 30건 | 0.37 | **0.94** | `"ai 의학"` → `AI` 티커 오인식 등 수정 |
-| Day3 | 공고 마감일 채움률 · 20건 | 0% | **100%** | 마감일이 항상 비어 랭킹 가중치 50%가 무효였던 문제 수정 |
+| MarketTrend | 티커 추출 정밀도 · 30건 | 0.37 | **0.94** | `"ai 의학"` → `AI` 티커 오인식 등 수정 |
+| NoticeReview | 공고 마감일 채움률 · 20건 | 0% | **100%** | 마감일이 항상 비어 랭킹 가중치 50%가 무효였던 문제 수정 |
 
 **검증 과정에서 발견한 숨은 버그**
-- Day1 "LLM 기업 요약"이 존재하지 않는 메서드(`LiteLlm.invoke`)를 호출해 **한 번도 동작하지 않았음** (예외를 삼켜 빈 문자열 반환) → 수정
+- MarketTrend "LLM 기업 요약"이 존재하지 않는 메서드(`LiteLlm.invoke`)를 호출해 **한 번도 동작하지 않았음** (예외를 삼켜 빈 문자열 반환) → 수정
 - RAG 게이트 임계값이 README(0.32)와 코드(0.20)에서 달랐고, 둘 다 코퍼스 밖 질문을 다수 통과시킴 → 측정 기반으로 재설정
 - "RAG"라고 했지만 생성 단계 없이 검색 청크를 이어 붙이기만 했음 → 근거 인용 생성 추가
 
@@ -73,17 +73,17 @@
 사용자 질의
      │
      ▼
-Industry_Tailored_Orchestrator  (Claude Sonnet 5.5, 프롬프트 v3: 라우팅 + 되묻기/범위 밖 안내만 직접 응답)
+BidReviewOrchestrator  (Claude Sonnet 5.5, 프롬프트 v3: 라우팅 + 되묻기/범위 밖 안내만 직접 응답)
      │
-     ├── Day3GovAgent   공고 찾기·판단·공유
+     ├── NoticeReviewAgent   공고 찾기·판단·공유
      │     수집(NIPA·기업마당·웹) → 정규화 → 랭킹 → 상위 3건 원문 확보(직접 요청, 보조 web_fetch, PDF 첨부)
      │     → 분석(Claude Opus 5.5, 필드 6종 + 조건별 판정 + 인용) → 후처리 R1~R4 → 보고서 → (요청 시) Slack
-     ├── Day2RagAgent   특정 공고문 세부 질의
+     ├── DocQAAgent   특정 공고문 세부 질의
      │     "1번 공고/이 공고" → 직전 보고서 공고의 원문으로 인용 답변 / 그 외 → 하이브리드 RAG → 게이트 → 인용 답변
-     └── Day1WebAgent   기관·정책·시장 동향, 기업 개요·주가 (Tavily + Claude 요약)
+     └── MarketTrendAgent   기관·정책·시장 동향, 기업 개요·주가 (Tavily + Claude 요약)
 ```
 
-### Day2 RAG 파이프라인
+### DocQA RAG 파이프라인
 
 ```
 질의 ─▶ 벡터 검색(OpenAI 임베딩, FAISS) ─┐
@@ -97,7 +97,7 @@ Industry_Tailored_Orchestrator  (Claude Sonnet 5.5, 프롬프트 v3: 라우팅 +
 - 한국어 PDF 추출 텍스트는 띄어쓰기가 깨져 있어(`식약처는2025년5월7일자로`) 단어 대신 **문자 bigram**으로 BM25 구성
 - 게이트와 생성 단계의 **2중 방어**: 게이트 '경고' 구간을 통과한 코퍼스 밖 질문 3건은 생성 단계에서 모두 거절됨
 
-### Day3 공고 랭킹
+### NoticeReview 공고 랭킹
 
 `최종 점수 = 마감 임박도 50% + 키워드 일치 30% + 출처 신뢰도 20%` (+ 공공 도메인 가점, 목록 URL 감점)
 마감일은 제목·스니펫에서 규칙 기반 추출 (`접수마감` 명시 > 기간 표현의 끝 날짜 > `~까지` > 연도 없는 표현)
@@ -141,7 +141,7 @@ python -m eval.make_report
 | 분류 | 기술 |
 |---|---|
 | Agent Framework | Google ADK 1.28.0 (LiteLLM 경유) |
-| LLM | Claude Sonnet 5.5 — 오케스트레이터, 원문 수집 보조(web_fetch), Day1 요약, Day2 생성 · Claude Opus 5.5 — 공고 분석·판정, 평가셋 초안 생성 (역할별 모델: `student/common/llm.py`) |
+| LLM | Claude Sonnet 5.5 — 오케스트레이터, 원문 수집 보조(web_fetch), MarketTrend 요약, DocQA 생성 · Claude Opus 5.5 — 공고 분석·판정, 평가셋 초안 생성 (역할별 모델: `agents/common/llm.py`) |
 | 임베딩 / 벡터 검색 | OpenAI `text-embedding-3-small` / FAISS (IndexFlatIP) |
 | 키워드 검색 | 문자 bigram BM25 (직접 구현, 의존성 없음) |
 | 웹 검색 / 주가 | Tavily Search API / yfinance |
@@ -154,10 +154,10 @@ python -m eval.make_report
 
 ```
 Industry-tailored-Agents/
-├── apps/root_app/          # 오케스트레이터 (agent.py, prompts.py: v1/v2/v3)
+├── apps/bid_review/          # 오케스트레이터 (agent.py, prompts.py: v1/v2/v3)
 ├── config/profiles/        # 회사 프로필 (데모용 가상 회사 2종) — 산업 맞춤의 단위
 ├── docs/                   # AX 기획서, 설계 판단 기록, 리스크·거버넌스, 파일럿 계획, 효과 측정 템플릿
-├── student/                # 서브에이전트 (교육 과정 미니프로젝트의 Day1~3 구조 유지)
+├── student/                # 서브에이전트 (교육 과정 미니프로젝트의 MarketTrend~3 구조 유지)
 │   ├── common/             # 스키마, 렌더러, 공통 LLM 설정(llm.py)
 │   ├── day1/               # 웹 리서치
 │   ├── day2/impl/          # RAG: ingest, embeddings, store(FAISS), lexical(BM25/RRF), rag
@@ -194,7 +194,7 @@ SLACK_WEBHOOK_URL=...         # 선택: 보고서 공유
 ```bash
 # RAG 인덱스 구축 (최초 1회) — data/raw/에 위 출처의 PDF를 넣은 뒤. 운영 설정: 500자 청크 / 100자 겹침
 # 실험용 인덱스(exp_A, exp_B)는 run_retrieval.py 실행 시 없으면 자동 생성
-python -c "from student.day2.impl.build_index import build_index; build_index(['data/raw'], 'indices/day2', chunk_size=500, chunk_overlap=100)"
+python -c "from agents.doc_qa.impl.build_index import build_index; build_index(['data/raw'], 'indices/doc_qa', chunk_size=500, chunk_overlap=100)"
 
 adk web apps              # http://localhost:8000
 ```
@@ -203,13 +203,13 @@ adk web apps              # http://localhost:8000
 
 ## 기여 범위
 
-- **1차 (2025.11, KT AIVLE 팀 프로젝트, 기여도 20%)**: 교육 과정이 제공한 Day1~3 에이전트 뼈대(`student/`) 위에서 에이전트 구조·코드 수정 담당
+- **1차 (2025.11, KT AIVLE 팀 프로젝트, 기여도 20%)**: 교육 과정이 제공한 MarketTrend~3 에이전트 뼈대(`student/`) 위에서 에이전트 구조·코드 수정 담당
 - **2차 (2026.11, 개인)**: 품질 평가 체계 구축과 개선
   - 평가 체계 전체(`eval/`): 데이터셋 설계, 지표 정의, 실험, 리포트 자동화
   - 오케스트레이터 프롬프트 v2, RAG 하이브리드 검색·3구간 게이트·근거 인용 생성
-  - 버그 수정: Day1 요약 미동작, 티커 오인식, Day3 마감일 미추출
-  - LLM을 Claude Sonnet 5.5로 전환하고 모델 설정을 `student/common/llm.py`로 일원화
+  - 버그 수정: MarketTrend 요약 미동작, 티커 오인식, NoticeReview 마감일 미추출
+  - LLM을 Claude Sonnet 5.5로 전환하고 모델 설정을 `agents/common/llm.py`로 일원화
 - **3차 (2026.11, 개인)**: 정부 지원사업 공고 검토 업무 AX 개편
   - 업무 분석(AS-IS → TO-BE), KPI·운영비 추정, 리스크·파일럿 계획 (`docs/`)
-  - 공고 원문 확보·필드 추출·적합도 판정과 안전 후처리, 분석 보고서, Slack 공유, Day2 후속 질문
+  - 공고 원문 확보·필드 추출·적합도 판정과 안전 후처리, 분석 보고서, Slack 공유, DocQA 후속 질문
   - 공고 도메인 평가셋(라우팅 60, 분석 15×2)·프롬프트 v3·모델 비교, 호출별 비용 로그

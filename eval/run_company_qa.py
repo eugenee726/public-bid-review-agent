@@ -2,7 +2,7 @@
 """
 사내 자료 질문 평가: 검색 Hit@k + 신뢰도 게이트 재보정 (인덱스별)
 
-배경: Day2 게이트 기준값(0.45 / 0.54)은 1차의 의료 PDF 인덱스로 정한 값이다.
+배경: DocQA 게이트 기준값(0.45 / 0.54)은 1차의 의료 PDF 인덱스로 정한 값이다.
       사내 자료(짧은 마크다운 6종)로 인덱스를 바꾼 뒤 실제 정답 조각도 0.36~0.41로 거절되는 것을 확인.
       → 같은 방식(답 있는 질문 통과율 · 답 없는 질문 차단)으로 사내 자료 인덱스의 기준값을 다시 정한다.
 
@@ -27,11 +27,11 @@ from pathlib import Path
 
 import numpy as np
 
-import student.common.llm  # noqa: F401  (.env)
+import agents.common.llm  # noqa: F401  (.env)
 from eval.common import DATA_DIR, ROOT, load_jsonl, save_csv
-from student.common.schemas import Day2Plan
-from student.day2.impl.embeddings import Embeddings
-from student.day2.impl.rag import Day2Agent
+from agents.common.schemas import DocQAPlan
+from agents.doc_qa.impl.embeddings import Embeddings
+from agents.doc_qa.impl.rag import DocRetriever
 
 
 def _n(s: str) -> str:
@@ -50,14 +50,14 @@ def wilson(k, n, z=1.96):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", default="indices/day2")
+    ap.add_argument("--index", default="indices/doc_qa")
     ap.add_argument("--write-gate", action="store_true", help="결정한 기준값을 <index>/gate.json에 저장")
     ap.add_argument("--generate", action="store_true", help="게이트+답변 생성까지 끝단 확인 (Sonnet, 약 $0.3)")
     a = ap.parse_args()
 
-    plan = Day2Plan(index_dir=a.index)
+    plan = DocQAPlan(index_dir=a.index)
     emb = Embeddings(model=plan.embedding_model)
-    agent = Day2Agent(plan)
+    agent = DocRetriever(plan)
     rows = []
     for q in load_jsonl(DATA_DIR / "company_qa.jsonl"):
         ctxs, dense = agent.retrieve(q["query"], plan, emb)
@@ -86,7 +86,7 @@ def main():
     print(f"  top_score  답 있음: min {ans['top_score'].min():.3f} / 중앙 {ans['top_score'].median():.3f}"
           f"   답 없음: max {un['top_score'].max():.3f} / 중앙 {un['top_score'].median():.3f}")
 
-    cur = Day2Plan()
+    cur = DocQAPlan()
     grid = []
     for t in np.round(np.arange(0.20, 0.70, 0.01), 2):
         grid.append({"threshold": float(t), "answerable_pass": int((ans["top_score"] >= t).sum()),
@@ -124,8 +124,8 @@ def main():
 
     if a.generate:
         # 끝단 확인: 게이트 + 답변 생성까지 실제로 돌려, 답 없는 질문을 '근거 없음'으로 거절하는지 본다
-        from student.day2.impl.rag import NO_EVIDENCE, with_index_gate
-        gplan = with_index_gate(Day2Plan(index_dir=a.index))
+        from agents.doc_qa.impl.rag import NO_EVIDENCE, with_index_gate
+        gplan = with_index_gate(DocQAPlan(index_dir=a.index))
         qs = {q["id"]: q for q in load_jsonl(DATA_DIR / "company_qa.jsonl")}
         out = []
         for qid, q in qs.items():

@@ -8,8 +8,8 @@ from datetime import date
 from docx import Document
 from docx.oxml.ns import qn
 
-from student.common.docx_report import render_docx
-from student.common.writer import build_report_model, render_day3_report, render_slack_summary
+from agents.common.docx_report import render_docx
+from agents.common.writer import build_report_model, render_notice_report, render_slack_summary
 
 LABELS = {"가능": "Go", "확인 필요": "조건부 Go", "불가": "No-Go"}
 TAX = {"condition": "조세포탈 등 유죄판결 확정 후 2년 미경과자 제외", "profile_value": "-", "verdict": "확인 필요",
@@ -66,7 +66,7 @@ class TestDocx(unittest.TestCase):
     def _render(self):
         p = _payload()
         m = build_report_model("q", p, today=TODAY)
-        md = render_day3_report("q", p, model=m)
+        md = render_notice_report("q", p, model=m)
         d = tempfile.mkdtemp()
         doc = Document(render_docx(m, os.path.join(d, "r.docx")))
         return md, doc

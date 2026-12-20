@@ -11,25 +11,25 @@
 ## 2. 구조
 ```
 사용자 → 오케스트레이터 (Claude Sonnet 5.5, 프롬프트 v4: 분류·되묻기)
-  ├─ Day3 공고 에이전트: 찾기 · 판정 · 공유
+  ├─ NoticeReview 공고 에이전트: 찾기 · 판정 · 공유
   │    ① 나라장터 API + 기업마당·NIPA 수집
   │    ② [입찰] 지역·면허·마감 코드 판정 → 미달이면 No-Go 확정 (AI 비용 $0)
   │    ③ 제안요청서 PDF + 사내 자료 검색 → Claude Opus 5.5 조건별 판정 + 원문 인용
   │    ④ 후처리 R1~R4: 원문에 없는 인용 삭제, 근거 없는 판정 강등, 미확인 첨부면 Go 보류
   │    ⑤ 검토서 .md + .docx 저장, "슬랙으로 보내줘" → 요약 메시지 + Word 첨부
-  ├─ Day2 문서 에이전트: "1번 공고 배점은?" / "우리 공공 AI 실적 있어?"(사내 자료 6종)
-  └─ Day1 동향 에이전트: 발주기관 예산·정책·경쟁사 수주 소식
+  ├─ DocQA 문서 에이전트: "1번 공고 배점은?" / "우리 공공 AI 실적 있어?"(사내 자료 6종)
+  └─ MarketTrend 동향 에이전트: 발주기관 예산·정책·경쟁사 수주 소식
 ```
 
 ## 3. 핵심 파일 (어디를 보면 되나)
 | 무엇 | 파일 |
 |---|---|
 | 회사 정보 / 판정 기준 | `config/profiles/it_services.json`, `config/criteria/bid.json` (방침 A 반영) |
-| 코드 판정 | `student/day3/impl/hard_rules.py` |
-| AI 판정·후처리 | `student/day3/impl/analyze.py` |
-| 나라장터 수집 | `student/day3/impl/pps_api.py` |
-| 검토서 / Word / Slack | `student/common/writer.py`, `docx_report.py`, `slack.py` |
-| 라우팅 프롬프트 | `apps/root_app/prompts.py` (v1~v4 보존, 현재 v4) |
+| 코드 판정 | `agents/notice_review/impl/hard_rules.py` |
+| AI 판정·후처리 | `agents/notice_review/impl/analyze.py` |
+| 나라장터 수집 | `agents/notice_review/impl/pps_api.py` |
+| 검토서 / Word / Slack | `agents/common/writer.py`, `docx_report.py`, `slack.py` |
+| 라우팅 프롬프트 | `apps/bid_review/prompts.py` (v1~v4 보존, 현재 v4) |
 | 평가 | `eval/run_analyze.py`(입찰 모드 추가), `eval/run_routing.py`, `eval/review_by_model.py`(OpenAI 교차 검수) |
 | 기획 문서 | `docs/ax_proposal.md`, `decision_log.md`(D1~D13), `risk_and_governance.md`, `pilot_plan.md`, `PORTFOLIO_DRAFT.md` |
 
@@ -50,7 +50,7 @@
 | 단계 | 내용 |
 |---|---|
 | 1 | 나라장터 수집 (새 API, 7일 단위 검색, 면허·지역 제한, 키 마스킹) |
-| 2 | 가상 기업 프로필 + 사내 자료 6종 → Day2 인덱스 교체 |
+| 2 | 가상 기업 프로필 + 사내 자료 6종 → DocQA 인덱스 교체 |
 | 3 | 평가셋 고정: 입찰 15, 사내 질문 20, 라우팅 v4 90문항 |
 | 4 | 판정 엔진: 기준 파일, 코드 판정, 사내 근거 인용 검증 |
 | 5 | 검토서 양식, 핵심 사유 개선, 라우팅 프롬프트 v4 |

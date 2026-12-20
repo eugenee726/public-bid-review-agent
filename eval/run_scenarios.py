@@ -15,7 +15,7 @@
 - 시나리오 판정 (자동): 성공 = 모든 턴 통과 / 부분 = 절반 이상 통과 / 실패 = 그 외
 - 사람 판정: 결과 CSV의 human 열에 '성공/부분/실패'를 직접 기입 (goal 열 기준). 최종 보고는 사람 판정 우선.
 
-비용: Day3 검색 질의 4종 × 상위 3건 분석 + 문서 답변 → 약 $3~5 (같은 공고는 캐시)
+비용: NoticeReview 검색 질의 4종 × 상위 3건 분석 + 문서 답변 → 약 $3~5 (같은 공고는 캐시)
 사용법: python -m eval.run_scenarios [--ids s01,s03]
 """
 from __future__ import annotations
@@ -34,11 +34,11 @@ def answer_part(reply: str, query: str) -> str:
     """판정용 본문만 남긴다 (v2, 2026-12-20).
     v1은 응답 전체를 봐서, 질문 되풀이·근거 표(검색 조각)에 든 단어 때문에 '근거 없음' 답도 통과로 셌다 (자동 9/10 vs 실제 약 4/10).
     - 머리말(front-matter)·'질의:'·'질문:' 줄 제거, 질문 문장 자체 제거
-    - Day2 RAG 응답은 '## 답변' 구간만, 근거 표(## 근거) 이후는 제거
+    - DocQA RAG 응답은 '## 답변' 구간만, 근거 표(## 근거) 이후는 제거
     - 거절 문구가 있으면 빈 문자열 (거절이 정답인 턴은 check.any에 거절 문구를 넣어 별도 처리)"""
     if "## 답변" in reply:
         reply = reply.split("## 답변", 1)[1]
-    elif "# Day2 – RAG 요약" in reply:
+    elif "# DocQA – RAG 요약" in reply:
         reply = ""                                     # 게이트가 거절해 답변 구간이 없음
     reply = reply.split("## 근거")[0].split("**근거 (원문 인용)**")[0]
     keep = [l for l in reply.splitlines()
@@ -49,7 +49,7 @@ def answer_part(reply: str, query: str) -> str:
 
 def _dry_run_slack():
     """Slack 전송을 기록만 하는 가짜 함수로 교체."""
-    import student.day3.agent as d3
+    import agents.notice_review.agent as d3
     calls = []
 
     def fake(summary, docx_path=None, title=None):
@@ -87,7 +87,7 @@ async def run_scenario(sc, root):
         chk = t.get("check") or {}
         body = answer_part(reply, t["q"])
         expects_refusal = any(r in " ".join(chk.get("any", [])) for r in ("근거를 찾지 못했습니다", "확인되지"))
-        refused = any(r in reply for r in REFUSALS) or (not body.strip() and "# Day2" in reply)
+        refused = any(r in reply for r in REFUSALS) or (not body.strip() and "# DocQA" in reply)
         hay = reply if expects_refusal else body
         content_ok = (not chk.get("any") or any(k in hay for k in chk["any"])) and \
                      not any(k in hay for k in chk.get("none", [])) and (expects_refusal or not refused)
@@ -111,7 +111,7 @@ def main():
     a = ap.parse_args()
     ids = [x for x in a.ids.split(",") if x]
 
-    from apps.root_app.agent import root_agent
+    from apps.bid_review.agent import root_agent
     slack_calls = _dry_run_slack()
     scs = [s for s in load_jsonl(DATA_DIR / "scenarios.jsonl") if not ids or s["id"] in ids]
     turns = []

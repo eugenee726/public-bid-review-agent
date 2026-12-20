@@ -3,8 +3,8 @@
 import unittest
 from datetime import datetime
 
-from student.day3.impl import analyze as A
-from student.day3.impl import hard_rules as H
+from agents.notice_review.impl import analyze as A
+from agents.notice_review.impl import hard_rules as H
 
 PROFILE = {"hq_region": "서울특별시", "licenses": ["소프트웨어사업자(컴퓨터관련서비스사업)"]}
 NOW = datetime(2026, 11, 27, 12, 0)

@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from student.day3.impl import analyze as A
+from agents.notice_review.impl import analyze as A
 
 SOURCE = """
 □ (신청자격) 공고일 기준 창업 7년 이내의 중소기업
@@ -127,7 +127,7 @@ class TestFetchDetail(unittest.TestCase):
         self.assertEqual(A.unparsed_attachments(atts), 2)   # pdf는 아직 parsed 아님
 
     def test_no_source_returns_check_needed_without_llm(self):
-        with mock.patch("student.common.llm.claude_json") as cj:
+        with mock.patch("agents.common.llm.claude_json") as cj:
             out = A.analyze_notice({"status": "error", "text": "", "error": "x"}, {"name": "p"})
         cj.assert_not_called()
         self.assertEqual(out["fit"]["verdict"], "확인 필요")

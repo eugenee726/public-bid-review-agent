@@ -65,9 +65,9 @@ def main():
     routing_test = load_jsonl(DATA_DIR / "routing_v4_test.jsonl")
     routing_dev = load_jsonl(DATA_DIR / "routing_v4_dev.jsonl")
     cqa = {q["id"]: q for q in load_jsonl(DATA_DIR / "company_qa.jsonl")}
-    bid_field_keys = {v: k for k, v in __import__("student.day3.impl.analyze", fromlist=["x"]).load_criteria("bid")["fields"].items()
+    bid_field_keys = {v: k for k, v in __import__("agents.notice_review.impl.analyze", fromlist=["x"]).load_criteria("bid")["fields"].items()
                       for v in [v["label"]]}
-    grant_field_keys = {v["label"]: k for k, v in __import__("student.day3.impl.analyze", fromlist=["x"]).load_criteria("grant")["fields"].items()}
+    grant_field_keys = {v["label"]: k for k, v in __import__("agents.notice_review.impl.analyze", fromlist=["x"]).load_criteria("grant")["fields"].items()}
 
     log = []
     for _, r in df.iterrows():

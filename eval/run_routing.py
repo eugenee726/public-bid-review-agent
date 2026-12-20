@@ -31,7 +31,7 @@ from collections import Counter
 from eval.common import DATA_DIR, JsonlCache, RESULT_DIR, load_jsonl, save_csv
 from eval.metrics import accuracy, classification_report, confusion
 
-LABELS = ["Day1WebAgent", "Day2RagAgent", "Day3GovAgent"]
+LABELS = ["MarketTrendAgent", "DocQAAgent", "NoticeReviewAgent"]
 LABELS_V3 = LABELS + ["CLARIFY"]
 
 
@@ -48,8 +48,8 @@ def wilson(k: int, n: int, z: float = 1.96):
 def _build_agent(prompt_version: str, model: str | None = None):
     from google.genai import types
     from google.adk.models.llm_response import LlmResponse
-    from apps.root_app import prompts
-    from apps.root_app.agent import root_agent
+    from apps.bid_review import prompts
+    from apps.bid_review.agent import root_agent
 
     v = prompt_version.upper()
     root_agent.instruction = getattr(prompts, f"ORCHESTRATOR_PROMPT_{v}")
@@ -107,7 +107,7 @@ def main():
 
     data = load_jsonl(DATA_DIR / f"{args.data}.jsonl")
     agent = _build_agent(args.prompt, args.model)
-    from student.common.llm import model_for
+    from agents.common.llm import model_for
     model_name = args.model or model_for("router")
     cache = JsonlCache("routing")
     print(f"[routing] prompt={args.prompt} model={model_name} data={args.data} queries={len(data)} "

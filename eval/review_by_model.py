@@ -37,8 +37,8 @@ from typing import Any, Dict, List
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import student.common.llm  # noqa: F401  (.env 로드)
-from student.day3.impl.analyze import _norm, fetch_bid_detail, fetch_detail, load_criteria, load_profile
+import agents.common.llm  # noqa: F401  (.env 로드)
+from agents.notice_review.impl.analyze import _norm, fetch_bid_detail, fetch_detail, load_criteria, load_profile
 
 REVIEW_MODEL = os.getenv("REVIEW_MODEL", "gpt-6.2-astra")
 JUDGE_MODEL = os.getenv("REVIEW_JUDGE_MODEL", "gpt-6.2-sol")
@@ -52,7 +52,7 @@ CACHE = ROOT / "eval" / "cache" / "review_model"
 SHEET = ROOT / "eval" / "review" / "review_targets.csv"
 USAGE_LOG = ROOT / "data" / "logs" / "llm_usage.jsonl"
 VERDICTS = ["가능", "확인 필요", "불가"]
-AGENTS = ["Day3GovAgent", "Day2RagAgent", "Day1WebAgent", "CLARIFY"]
+AGENTS = ["NoticeReviewAgent", "DocQAAgent", "MarketTrendAgent", "CLARIFY"]
 
 
 # ============================================================================= 공통
@@ -168,7 +168,7 @@ def bid_schema(criteria):
 
 
 def review_bid(row, criteria, profile, corpus):
-    from student.day3.impl.hard_rules import structured_info
+    from agents.notice_review.impl.hard_rules import structured_info
 
     notice = row["notice"]
     detail = fetch_bid_detail(notice)
@@ -265,10 +265,10 @@ ROUTING_SYSTEM = """당신은 업무 도우미 서비스의 질문 분류 기준
 
 [서비스] IT서비스 기업 사업개발 담당자가 공공 입찰(나라장터)과 정부 지원사업 참여 여부를 검토하도록 돕는다.
 [담당]
-- Day3GovAgent: 공고 찾기(입찰·지원사업 검색, 조건별 목록), 참여·지원 가능 여부 판정(공고 조건을 회사 정보와 대조), 검토서 작성·공유(슬랙 등)
-- Day2RagAgent: 이미 특정된 공고문·제안요청서 안의 세부 조항(자격 세부, 배점, 투입인력, 공동수급, 서류, 자부담),
+- NoticeReviewAgent: 공고 찾기(입찰·지원사업 검색, 조건별 목록), 참여·지원 가능 여부 판정(공고 조건을 회사 정보와 대조), 검토서 작성·공유(슬랙 등)
+- DocQAAgent: 이미 특정된 공고문·제안요청서 안의 세부 조항(자격 세부, 배점, 투입인력, 공동수급, 서류, 자부담),
   직전에 보여 준 검토서 공고에 대한 후속 질문, 우리 회사 사내 자료(실적·고객 레퍼런스·인력 자격·인증 유효기간·과거 제안과 평가 결과)
-- Day1WebAgent: 문서 밖의 소식·동향(부처·발주기관 예산과 발주 전망, 정책·제도 변화, 경쟁사 수주 소식, 시장 동향, 기업 개요·주가)
+- MarketTrendAgent: 문서 밖의 소식·동향(부처·발주기관 예산과 발주 전망, 정책·제도 변화, 경쟁사 수주 소식, 시장 동향, 기업 개요·주가)
 - CLARIFY: 하위 담당에게 넘기지 않고 라우터가 직접 한두 문장으로 답하는 경우. 두 가지뿐이다.
   (1) 대화 이력에도 질문에도 대상 공고가 없어 어떤 공고의 세부 조항을 묻는지 특정할 수 없을 때(되묻기)
   (2) 서비스 범위 밖 요청(맛집, 일반 노무·세무 절차, 잡담 등) → 서비스 범위를 안내
