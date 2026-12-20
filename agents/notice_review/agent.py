@@ -42,6 +42,7 @@ STATE_DOCX_PATH = "notice_last_docx_path"
 STATE_SLACK_SUMMARY = "notice_last_slack_summary"
 STATE_REPORT_TITLE = "notice_last_report_title"
 STATE_NOTICES = "notice_last_notices"   # DocQA가 "1번 공고" 같은 지시어를 풀 때 사용
+STATE_SLACK_THREAD = "slack_thread"     # Slack 챗봇(slack_bot/app.py)이 세션을 만들 때 넣음
 
 
 def _handle(query: str) -> Dict[str, Any]:
@@ -62,6 +63,9 @@ def _latest_report_file() -> Optional[Path]:
 def _send_last_report(state) -> str:
     """마지막 검토서를 Slack으로 공유. 세션 state가 비었으면(서버 재시작 등) 최근 파일로 대체."""
     st = state if state is not None else {}
+    if st.get(STATE_SLACK_THREAD):
+        # Slack 챗봇으로 대화 중이면 검토서는 이미 이 스레드에 요약 + Word 파일로 올라가 있다
+        return "검토서는 이미 이 스레드에 올려 두었습니다 (요약 + Word 파일). 다른 채널에 공유하려면 파일을 전달해 주세요."
     summary, docx_path, title = st.get(STATE_SLACK_SUMMARY), st.get(STATE_DOCX_PATH), st.get(STATE_REPORT_TITLE)
     src = "세션"
     if not summary:

@@ -13,5 +13,7 @@ numpy==2.4.3
 pypdf==6.9.2
 olefile==0.47
 python-docx==1.2.0
+# Slack 챗봇 (slack_bot/)
+slack_bolt==1.31.2
 # 평가 (eval/)
 pandas==2.3.3

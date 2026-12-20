@@ -4,6 +4,8 @@
 > 나라장터 입찰·정부 지원사업 공고를 자사 자격·실적과 대조해 **Go / 조건부 Go / No-Go**를 근거와 함께 판정하고,
 > Word 검토서와 Slack으로 공유한다. **최종 결정은 사람이 한다.**
 
+**사용 방식**: 팀 Slack 채널에서 `@공고봇`에게 묻는 챗봇, 또는 개발용 웹 화면(ADK web).
+
 기획서 [docs/proposal.md](docs/proposal.md) · 평가 결과 [docs/evaluation.md](docs/evaluation.md) · 설계 판단 기록 [docs/decision_log.md](docs/decision_log.md)
 
 ---
@@ -52,12 +54,13 @@ agents/
     rag.py · index.py          사내 자료 검색(벡터+BM25) · 인덱스 만들기
   market_trend/              MarketTrendAgent — 발주기관·시장·경쟁사 동향 웹 검색
   common/                    llm.py(모델·비용 기록) · report.py(검토서 md·Word) · slack.py · util.py
+slack_bot/                   Slack 챗봇: 채널 멘션·DM으로 대화, 스레드마다 대화 분리, 검토서는 요약 + Word 첨부
 config/
   profiles/                  회사 정보 (it_services: 가상 IT서비스 기업 '데모랩스')
   criteria/                  판정 기준 (bid.json: 입찰, grant.json: 지원사업)
 data/raw/company/            가상 사내 자료 6종 (회사소개·실적·인력·인증·과거 제안 2건)
 eval/                        평가 (정답셋·실행 스크립트·결과·사람 검수 시트)
-tests/                       단위 테스트 82개 (API 호출 없음)
+tests/                       단위 테스트 92개 (API 호출 없음)
 docs/                        기획서 · 평가 결과 · 설계 판단 기록
 ```
 
@@ -73,15 +76,20 @@ docs/                        기획서 · 평가 결과 · 설계 판단 기록
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # ANTHROPIC_API_KEY, OPENAI_API_KEY, TAVILY_API_KEY, PPS_SERVICE_KEY, (선택) SLACK_*
+cp .env.example .env          # ANTHROPIC_API_KEY, OPENAI_API_KEY, TAVILY_API_KEY, PPS_SERVICE_KEY, SLACK_*
 python -m agents.doc_qa.index --paths data/raw/company --index_dir indices/doc_qa   # 사내 자료 인덱스
 python -m eval.run_company_qa --write-gate                                          # 인덱스 기준값 보정 (임베딩만, 약 $0)
-adk web orchestrator          # 브라우저에서 bid_review_orchestrator 선택
 ```
 
-예시 대화: `이번주 AI 구축 용역 입찰 보고 우리 들어갈 수 있는지 봐줘` → `1번 공고 참가자격 정확히 뭐야?` → `우리 정보보안기사 몇 명이야?` → `팀 슬랙에 올려줘`
+**① Slack 챗봇 (업무에서 쓰는 방식)** — `python -m slack_bot.app`
+- 채널에서 `@봇이름 이번주 AI 구축 용역 입찰 보고 우리 들어갈 수 있는지 봐줘` → 스레드에 요약 + Word 검토서
+- 같은 스레드에서 멘션 없이 `1번 공고 제출 서류 뭐야?` → `거기 공동수급 돼?` → `우리 정보보안기사 몇 명이야?`
+- 봇에게 DM으로 물어도 된다. 내 PC에서 실행 중일 때만 답한다 (Socket Mode, 서버 불필요)
+- Slack 앱 설정: Socket Mode 켜기 + App-Level Token(`connections:write`) · Bot 권한 `app_mentions:read`, `chat:write`, `files:write`, `channels:history`, `im:history` · 이벤트 `app_mention`, `message.channels`, `message.im` · App Home의 Messages 탭 켜기 · 봇을 채널에 초대
 
-테스트: `python -m unittest discover tests`
+**② 개발용 웹 화면** — `adk web orchestrator` (또는 `python -m google.adk.cli web orchestrator`) → 브라우저에서 `bid_review_orchestrator` 선택. 어느 에이전트가 답했는지 보인다.
+
+테스트: `python -m unittest discover tests` (92개, API 호출 없음)
 
 ## 기여 범위
 - **1차 (2025.11, KT 에이블스쿨 팀 과제, 기여도 20%)**: 교육 과정이 제공한 에이전트 뼈대 위에서 에이전트 구조·코드 수정. 당시 구조와 한계는 [기획서 부록](docs/proposal.md#부록-1차-팀-과제-2025-11)
