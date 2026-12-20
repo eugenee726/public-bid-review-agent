@@ -97,10 +97,10 @@ def main():
     ap.add_argument("--prompt", default="v1")
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--data", default="routing",
-                    help="routing | routing_holdout | routing_v3_dev | routing_v3_test")
+                    help="routing | routing_holdout | routing_v3_dev | routing_v3_test | routing_v4_dev | routing_v4_test | routing_offtopic")
     ap.add_argument("--model", default=None, help="오케스트레이터 모델 (기본: ROUTER_MODEL)")
     args = ap.parse_args()
-    v3 = args.data.startswith("routing_v3")
+    v3 = args.data.startswith(("routing_v3", "routing_v4", "routing_offtopic"))   # CLARIFY 라벨·이력 사용 세트
     tag = args.prompt if args.data == "routing" else f"{args.prompt}_{args.data.replace('routing_', '')}"
     if args.model:
         tag += "_" + args.model.replace("claude-", "").replace("-", "")
