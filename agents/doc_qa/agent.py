@@ -50,7 +50,10 @@ def before_model_callback(
         if query:
             # 후속 질문("1번 공고 …", "이 공고 …") → 마지막 NoticeReview 보고서의 공고로 해소
             state = getattr(callback_context, "state", None)
-            notice = resolve_notice(query, state.get("notice_last_notices") if state is not None else None)
+            notice = resolve_notice(query, state.get("notice_last_notices") if state is not None else None,
+                                    last_rank=state.get("notice_last_referenced") if state is not None else None)
+            if notice and state is not None:
+                state["notice_last_referenced"] = notice.get("rank")   # 다음 질문의 "거기"가 이 공고를 가리키도록
             if notice:
                 res = answer_from_notice(query, notice)
                 if res is not None:
