@@ -2,7 +2,7 @@
 """DocQA 후속 질문의 지시어 해소 테스트 (API 호출 없음)"""
 import unittest
 
-from agents.doc_qa.followup import resolve_notice, select_relevant
+from agents.doc_qa.followup import resolve_notice, resolve_target, answer_from_fields, select_relevant
 
 N = [{"rank": 1, "title": "A 공고"}, {"rank": 2, "title": "B 공고"}, {"rank": 3, "title": "C 공고"}]
 
@@ -38,6 +38,25 @@ class TestResolve(unittest.TestCase):
         self.assertIn("경쟁입찰참가자격등록증", out)
         self.assertTrue(out.startswith("개요"))
         self.assertEqual(select_relevant("짧은 원문", "서류", 30000), "짧은 원문")
+
+    def test_topic_without_number(self):
+        # 번호 없이 공고 주제를 물으면: 직전에 물은 공고 → 공고가 1건이면 그것 → 여럿이면 되묻기
+        self.assertEqual(resolve_target("공동수급 돼?", N, last_rank=2)[0]["rank"], 2)
+        self.assertEqual(resolve_target("제출 서류는?", N[:1])[0]["rank"], 1)
+        self.assertEqual(resolve_target("제출 서류는?", N), (None, True))
+        # 회사 질문은 공고로 보내지 않음
+        self.assertEqual(resolve_target("우리 실적 요건 맞출 수 있는 실적 있어?", N, last_rank=1), (None, False))
+
+    def test_answer_from_fields(self):
+        n = {"rank": 1, "title": "A", "fields": {
+            "required_docs": {"value": ["제안서 1부", "등록증 1부"], "evidence": "제출서류: 제안서"},
+            "joint_bid": {"value": "공동수급 불가", "evidence": "공동계약: 불가"}}}
+        r = answer_from_fields("거기 제출 서류 뭐야?", n)
+        self.assertIn("제안서 1부", r["answer"])
+        self.assertEqual(r["quotes"], ["제출서류: 제안서"])
+        self.assertIn("불가", answer_from_fields("공동수급 돼?", n)["answer"])
+        self.assertIsNone(answer_from_fields("제출 서류 양식은 어떻게 돼?", n))   # 세부 → 원문 질의
+        self.assertIsNone(answer_from_fields("배점은?", n))                        # 뽑아 둔 값 없음 → 원문 질의
 
     def test_out_of_range_or_no_state(self):
         self.assertIsNone(resolve_notice("5번 공고 자격", N))

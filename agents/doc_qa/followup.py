@@ -11,7 +11,7 @@ DocQA 후속 질문: "1번 공고 자부담 비율은?", "이 공고 중복지�
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 _ORDINAL = {"첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5}
 _NUM_REF = re.compile(r"(\d+)\s*번(?:째)?\s*(?:공고|사업|거)?")
@@ -21,28 +21,90 @@ _DEMONSTRATIVE = re.compile(r"(이|그|해당|위|방금|앞의?|저)\s*(공고|
 _ANAPHORA = re.compile(r"(^|\s)(거기|그거|그건|그게|그걸|이거|이건|이게|저거|걔)(?=\s|[는은이가를도에서의]|$)")
 
 
-def resolve_notice(query: str, notices: Optional[List[Dict[str, Any]]],
-                   last_rank: Optional[int] = None) -> Optional[Dict[str, Any]]:
-    """질의의 지시어를 마지막 NoticeReview 공고 목록의 한 건으로 해소. 못 하면 None.
-    last_rank: 바로 앞에서 물어본 공고 번호 (예: "2번 공고 공동수급?" 다음의 "거기 서류는?" → 2번)"""
+# 공고에 대한 질문인지 판단하는 주제어 (번호·지시어 없이 "공동수급 돼?", "제출 서류는?"처럼 묻는 경우 — 실사용에서 실측)
+_NOTICE_TOPIC = re.compile(r"서류|제출|공동\s*수급|공동\s*계약|컨소|하도급|배점|평가|점수|비율|참가\s*자격|자격\s*요건|"
+                           r"마감|기한|접수|금액|예산|사업비|기초\s*금액|투입\s*인력|인력\s*요건|실적\s*요건|문의|담당자|"
+                           r"면허|업종|직접\s*생산|중소기업|소기업|과업|납품|계약\s*방법")
+# 회사 자체에 대한 질문 신호 ("우리 실적", "당사 보유 인력") → 공고로 연결하지 않음
+_COMPANY_CUE = re.compile(r"우리|당사|저희|회사|보유|사내|직원|몇\s*명")
+
+
+def resolve_target(query: str, notices: Optional[List[Dict[str, Any]]],
+                   last_rank: Optional[int] = None) -> Tuple[Optional[Dict[str, Any]], bool]:
+    """질의가 가리키는 공고. 반환: (공고 또는 None, 되물어야 하는가)
+    1) "2번 공고", "두 번째" → 그 번호   2) "거기", "그 공고" → 직전에 물은 공고(없으면 1번)
+    3) 번호 없이 공고 주제(서류·공동수급·배점…)만 물으면 → 직전에 물은 공고 → 공고가 1건이면 그것 → 여럿이면 되묻기
+    회사에 대한 질문("우리 실적")은 공고로 연결하지 않는다."""
     if not notices:
-        return None
+        return None, False
     m = _NUM_REF.search(query)
     if m:
         n = int(m.group(1))
-        return next((x for x in notices if x.get("rank") == n), None)
+        return next((x for x in notices if x.get("rank") == n), None), False
     m = _KOR_REF.search(query)
     if m:
         n = _ORDINAL[m.group(1)]
-        return next((x for x in notices if x.get("rank") == n), None)
+        return next((x for x in notices if x.get("rank") == n), None), False
+    last = next((x for x in notices if x.get("rank") == last_rank), None) if last_rank else None
     if _DEMONSTRATIVE.search(query) or _ANAPHORA.search(query):
         # 앞에서 물어본 공고가 있으면 그 공고, 없으면 보고서 1번(우선순위가 가장 높은 공고). 답변에 대상을 밝힌다
-        if last_rank:
-            hit = next((x for x in notices if x.get("rank") == last_rank), None)
-            if hit:
-                return hit
-        return notices[0]
-    return None
+        return (last or notices[0]), False
+    if _NOTICE_TOPIC.search(query) and not _COMPANY_CUE.search(query):
+        if last:
+            return last, False
+        if len(notices) == 1:
+            return notices[0], False
+        return None, True
+    return None, False
+
+
+def resolve_notice(query: str, notices: Optional[List[Dict[str, Any]]],
+                   last_rank: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """호환용: 공고만 반환 (되묻기가 필요하면 None)"""
+    return resolve_target(query, notices, last_rank)[0]
+
+
+def ask_which(notices: List[Dict[str, Any]]) -> str:
+    lines = ["어느 공고를 말씀하시는지 번호로 알려 주세요. (예: \"1번 공고 제출 서류\")"]
+    lines += [f"{n['rank']}. {n.get('title', '')}" for n in notices[:6]]
+    return "\n".join(lines)
+
+
+# 검토서에 이미 뽑아 둔 항목으로 바로 답할 수 있는 질문 (값 + 원문 인용) ---------------------------------
+_FIELD_TOPICS = [
+    ("required_docs", re.compile(r"서류|제출물|구비"), "제출 서류"),
+    ("joint_bid", re.compile(r"공동\s*수급|공동\s*계약|컨소|하도급|공동\s*이행|분담"), "공동수급"),
+    ("staff_req", re.compile(r"인력|PM|기술자|상주"), "인력 요건"),
+    ("track_record_req", re.compile(r"실적"), "실적 요건"),
+    ("license_required", re.compile(r"면허|업종|직접\s*생산"), "면허·업종"),
+    ("sme_limit", re.compile(r"중소기업|소기업|대기업|중견"), "기업 규모 제한"),
+    ("contact", re.compile(r"문의|담당자|연락처|전화"), "문의처"),
+    ("qualification", re.compile(r"참가\s*자격|자격\s*요건|자격이|자격은|자격 "), "참가자격"),
+    ("support_amount", re.compile(r"지원\s*(규모|금액)|자부담"), "지원 규모"),
+    ("eligibility", re.compile(r"신청\s*자격"), "신청 자격"),
+]
+# 세부를 묻는 질문은 원문을 다시 읽는다 ("배점 몇 점", "기한", "양식", "어떻게")
+_DETAIL = re.compile(r"몇\s*점|배점|양식|서식|어떻게|방법|기한|언제|몇\s*부|원본|사본|형식")
+
+
+def answer_from_fields(query: str, notice: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """질문이 검토서에 뽑아 둔 항목 하나와 맞고 세부를 묻지 않으면, 그 값과 원문 인용으로 바로 답한다 (AI 호출 없음).
+    → 검토서와 후속 답이 서로 다르지 않고, 빠르다."""
+    if _DETAIL.search(query):
+        return None
+    hits = [(k, lab) for k, rx, lab in _FIELD_TOPICS if rx.search(query)]
+    if len(hits) != 1:
+        return None
+    key, label = hits[0]
+    f = (notice.get("fields") or {}).get(key)
+    if not f or not f.get("value"):
+        return None
+    v = f["value"]
+    ans = (f"{label} ({len(v)}종):\n" + "\n".join(f"- {x}" for x in v)) if isinstance(v, list) else f"{label}: {v}"
+    if key == "qualification" and notice.get("eval_ratio"):
+        ans += f"\n(평가 비율 기술:가격 = {notice['eval_ratio']})"
+    return {"notice": notice, "found": True, "answer": ans, "quotes": [f["evidence"]] if f.get("evidence") else [],
+            "dropped_quotes": 0, "source_notes": ["검토서에서 뽑아 둔 값 (세부는 \"…양식은?\", \"…기한은?\"처럼 물으면 원문을 다시 확인)"]}
 
 
 from agents.common.util import select_relevant  # noqa: E402  (긴 원문에서 질문 관련 구간 고르기)
@@ -74,9 +136,17 @@ def answer_from_notice(query: str, notice: Dict[str, Any]) -> Optional[Dict[str,
     import json
 
     cp = _cache_path(notice.get("url", ""))
-    if not cp.exists():
+    if cp.exists():
+        detail = json.loads(cp.read_text(encoding="utf-8"))
+    elif notice.get("attachments") or notice.get("notice_type") == "bid":
+        # 코드 판정으로 끝난 공고(원문을 안 받음)도 후속 질문 때 첨부를 받아 읽는다 (비용 0, 실사용에서 실측)
+        from agents.notice_review.analyze import fetch_bid_detail
+        detail = fetch_bid_detail(notice)
+    elif notice.get("url"):
+        from agents.notice_review.analyze import fetch_detail
+        detail = fetch_detail(notice["url"])
+    else:
         return None
-    detail = json.loads(cp.read_text(encoding="utf-8"))
     source = select_relevant(detail.get("text") or "", query, MAX_SOURCE_CHARS)
     if detail.get("status") != "ok" or len(source) < 50:
         return None

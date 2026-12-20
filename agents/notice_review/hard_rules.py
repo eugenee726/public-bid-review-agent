@@ -66,10 +66,15 @@ def check(notice: Dict[str, Any], limits: Dict[str, Any], profile: Dict[str, Any
     b = notice.get("bid") or {}
     reasons: List[Dict[str, Any]] = []
 
-    def add(condition, profile_value, verdict, evidence, company_evidence=None):
+    contact = b.get("contact") or "공고 문의처"
+
+    def add(condition, profile_value, verdict, evidence, company_evidence=None, action=None):
+        if verdict == "확인 필요" and not action:
+            action = f"{contact}에 '{condition}' 내용 확인"
         reasons.append({"condition": condition, "profile_value": profile_value, "verdict": verdict,
                         "evidence": f"나라장터 API: {evidence}", "company_evidence": company_evidence,
-                        "company_doc": "회사 프로필" if company_evidence else None})
+                        "company_doc": "회사 프로필" if company_evidence else None,
+                        "action": action if verdict != "가능" else None})
 
     # ① 마감 — 입찰참가자격 등록 마감이 입찰 마감보다 빠르다 (실측: 대부분 하루 전 18:00)
     qd, cd = _dt(b.get("qualification_reg_dt", "")), _dt(b.get("close_dt", "")) or _dt(notice.get("close_date", ""))
@@ -78,7 +83,8 @@ def check(notice: Dict[str, Any], limits: Dict[str, Any], profile: Dict[str, Any
         add("입찰 마감", "-", "확인 필요", "마감 일시 없음")
     elif deadline < now:
         which = "입찰참가자격 등록 마감" if deadline == qd else "입찰 마감"
-        add(which, f"현재 {now:%Y-%m-%d %H:%M}", "불가", f"{which} {deadline:%Y-%m-%d %H:%M} (지남)")
+        add(which, f"현재 {now:%Y-%m-%d %H:%M}", "불가", f"{which} {deadline:%Y-%m-%d %H:%M} (지남)",
+            action="참여 제외 (재공고가 나오면 다시 검토)")
     else:
         days = (deadline.date() - now.date()).days
         add("입찰참가자격 등록·입찰 마감", f"D-{days}", "가능",
@@ -95,7 +101,8 @@ def check(notice: Dict[str, Any], limits: Dict[str, Any], profile: Dict[str, Any
         elif any(_n(hq) in _n(r) or _n(r) in _n(hq) for r in regions):
             add("참가가능지역", f"본점 {hq}", "가능", " / ".join(regions), company_evidence=hq)
         else:
-            add("참가가능지역 (본점 소재지 기준)", f"본점 {hq}", "불가", " / ".join(regions), company_evidence=hq)
+            add("참가가능지역 (본점 소재지 기준)", f"본점 {hq}", "불가", " / ".join(regions), company_evidence=hq,
+                action="참여 제외 (해당 지역 업체가 대표사인 공동수급이 허용되는지 공고에서 확인 가능)")
     elif b.get("region_limited") == "Y":
         add("참가가능지역", hq or "-", "확인 필요", "지역 제한 표시(Y)는 있으나 지역 목록이 비어 있음")
     else:
@@ -113,6 +120,7 @@ def check(notice: Dict[str, Any], limits: Dict[str, Any], profile: Dict[str, Any
         matched = [l for l in lic_limits if any(_n(o) == _n(l) or _n(o) in _n(l) or _n(l) in _n(o) for o in owned)]
         if not matched:
             add("면허·업종 제한", ", ".join(owned) or f"{owned_label} 없음", "불가", " / ".join(lic_limits),
+                action="참여 제외 (해당 면허 보유 업체와 공동수급이 허용되면 검토 가능)",
                 company_evidence=", ".join(owned) or None)
         elif len(matched) == len(lic_limits) or len(lic_limits) == 1:
             add("면허·업종 제한", f"{owned_label}: " + ", ".join(matched), "가능", " / ".join(lic_limits),

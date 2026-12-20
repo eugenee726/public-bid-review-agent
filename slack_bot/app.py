@@ -125,6 +125,15 @@ class Guard:
             self.seen[k] = time.time()
             return True
 
+    def repeated(self, key: str, text: str, window: float = 60) -> bool:
+        """같은 대화에서 같은 문장이 window초 안에 다시 오면 True (답을 기다리며 다시 보낸 경우 — 실사용에서 30초 안에 3번 처리됨)"""
+        k = f"text:{key}:{(text or '').strip()}"
+        now = time.time()
+        with self.lock:
+            last = self.seen.get(k)
+            self.seen[k] = now
+            return last is not None and now - last < window
+
     def take(self) -> bool:
         """하루 처리 한도 안이면 1 차감하고 True"""
         with self.lock:
@@ -155,6 +164,10 @@ def handle_message(client, bridge: AgentBridge, guard: Guard, *, channel: str, t
         return None
     reply_thread = None if is_dm else (thread_ts or ts)
     key = channel if is_dm else f"{channel}:{reply_thread}"
+    if guard.repeated(key, query):
+        client.chat_postMessage(channel=channel, thread_ts=reply_thread,
+                                text="같은 요청을 이미 처리하고 있습니다. 공고 판정은 1분 정도 걸리니 잠시만 기다려 주세요.")
+        return "repeat"
     if not guard.take():
         client.chat_postMessage(channel=channel, thread_ts=reply_thread,
                                 text="오늘 처리 한도에 도달했습니다. 내일 다시 요청해 주세요. (비용 관리를 위한 제한)")

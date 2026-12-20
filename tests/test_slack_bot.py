@@ -90,6 +90,12 @@ class TestHandle(unittest.TestCase):
         self.assertEqual(len(b.calls), 1)
         self.assertEqual(b.calls[0][0], "D1")   # DM은 DM 창 전체가 하나의 대화
 
+    def test_same_text_again_within_a_minute(self):
+        c, b, g = client(), FakeBridge({"text": "답", "agent": "x", "report": None}), Guard(["C1"], 10)
+        self.assertEqual(handle_message(c, b, g, channel="D1", ts="1", thread_ts=None, text="입찰 봐줘", is_dm=True), "text")
+        self.assertEqual(handle_message(c, b, g, channel="D1", ts="2", thread_ts=None, text="입찰 봐줘", is_dm=True), "repeat")
+        self.assertEqual(len(b.calls), 1)
+
     def test_error_is_reported_without_details(self):
         c, g = client(), Guard(["C1"], 10)
         b = mock.Mock()

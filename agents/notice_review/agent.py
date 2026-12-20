@@ -45,6 +45,22 @@ STATE_NOTICES = "notice_last_notices"   # DocQA가 "1번 공고" 같은 지시�
 STATE_SLACK_THREAD = "slack_thread"     # Slack 챗봇(slack_bot/app.py)이 세션을 만들 때 넣음
 
 
+FOLLOWUP_FIELDS = ("joint_bid", "required_docs", "qualification", "license_required", "track_record_req", "staff_req",
+                   "sme_limit", "contact", "eligibility", "support_amount", "exclusions")
+
+
+def notice_for_followup(rank: int, it: Dict[str, Any]) -> Dict[str, Any]:
+    """후속 질문용으로 세션에 남길 공고 정보: 원문을 다시 받을 첨부 목록 + 검토서에 뽑아 둔 핵심 항목(값·근거)"""
+    a = it.get("analysis") or {}
+    fields = {k: {"value": f.get("value"), "evidence": f.get("evidence")}
+              for k, f in (a.get("fields") or {}).items() if k in FOLLOWUP_FIELDS and f.get("value") and not f.get("unverified")}
+    st = a.get("structured") or {}
+    return {"rank": rank, "title": it.get("title", ""), "url": it.get("url", ""), "agency": it.get("agency", ""),
+            "close_date": it.get("close_date", ""), "notice_type": it.get("notice_type", ""),
+            "bid": it.get("bid") or {}, "attachments": it.get("attachments") or [],
+            "fields": fields, "eval_ratio": st.get("eval_ratio")}
+
+
 def _handle(query: str) -> Dict[str, Any]:
     plan = NoticePlan(nipa_topk=3, bizinfo_topk=2, web_topk=2, use_web_fallback=True)
     return NoticeFinder().handle(query, plan)
@@ -130,11 +146,8 @@ def before_model_callback(
             state[STATE_DOCX_PATH] = docx_path
             state[STATE_SLACK_SUMMARY] = render_slack_summary(model) if model else body_md[:3000]
             state[STATE_REPORT_TITLE] = model["title"] if model else "공고 분석 보고서"
-            state[STATE_NOTICES] = [
-                {"rank": i, "title": it.get("title", ""), "url": it.get("url", ""),
-                 "agency": it.get("agency", ""), "close_date": it.get("close_date", "")}
-                for i, it in enumerate([x for x in payload.get("items", []) if x.get("analysis")], 1)
-            ]
+            state[STATE_NOTICES] = [notice_for_followup(i, it)
+                                    for i, it in enumerate([x for x in payload.get("items", []) if x.get("analysis")], 1)]
 
         return _respond(body_md.strip() + "\n" + docx_note)
     except Exception as e:

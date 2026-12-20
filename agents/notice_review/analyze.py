@@ -353,7 +353,8 @@ def _fetch_html(url: str, res: Dict[str, Any], allow_web_fetch: bool) -> None:
 # 판정 기준 (config/criteria/*.json) → 스키마·지시문
 # ------------------------------------------------------------------------------
 CRITERIA_DIR = ROOT / "config" / "criteria"
-PROMPT_VERSION = "analyze-v2"   # v2: 기준 파일 기반 스키마, 사내 자료 근거, 정형 조건 병합
+PROMPT_VERSION = "analyze-v3"   # v3: 조건마다 담당자 할 일(action), 짧은 조건 이름
+# v2:  기준 파일 기반 스키마, 사내 자료 근거, 정형 조건 병합
 
 
 def load_criteria(kind: str = "grant") -> Dict[str, Any]:
@@ -377,8 +378,10 @@ def build_schema(criteria: Dict[str, Any]) -> Dict[str, Any]:
               "properties": {"condition": {"type": "string"}, "profile_value": {"type": "string"},
                              "verdict": {"type": "string", "enum": VERDICTS},
                              "evidence": {"type": "string"},
-                             "company_evidence": {"type": "string"}, "company_doc": {"type": "string"}},
-              "required": ["condition", "profile_value", "verdict", "evidence", "company_evidence", "company_doc"],
+                             "company_evidence": {"type": "string"}, "company_doc": {"type": "string"},
+                             "action": {"type": "string"}},
+              "required": ["condition", "profile_value", "verdict", "evidence", "company_evidence", "company_doc",
+                           "action"],
               "additionalProperties": False}
     return {"type": "object",
             "properties": {"notice_title": {"type": "string"}, "organization": {"type": "string"},
@@ -407,6 +410,11 @@ def build_system(criteria: Dict[str, Any]) -> str:
    - company_evidence: 회사 판단의 근거가 된 [회사 프로필] 또는 [사내 자료] 문장을 그대로 복사. 근거가 없으면 빈 문자열
    - company_doc: company_evidence가 나온 문서 이름(예: 02_수행실적목록.md, 회사 프로필). 없으면 빈 문자열
    - 회사 근거 없이 '가능'으로 판정하지 마세요. 근거가 없으면 '확인 필요'.
+   - condition: 25자 이내의 짧은 이름 (예: "기업 규모 제한", "PM 재직 5년 이상", "직접생산확인 품목")
+   - profile_value: 우리 회사 상황을 한 문장으로 (40자 이내)
+   - action: '확인 필요'·'불가'인 조건마다 담당자가 할 일 한 문장(60자 이내). 누구에게(공고의 문의처 이름·전화) 무엇을 확인하거나
+     어떤 서류·인력을 준비할지 구체적으로 (예: "재무회계실(042-366-2031)에 중기업 참여 가능 여부 문의").
+     '불가'인데 공동수급 등으로 들어갈 여지가 있으면 그 방법을, 없으면 "참여 제외". '가능'이면 빈 문자열.
 5. [정형 정보]가 주어지면 그 값(마감·예산·면허·지역 제한 등)은 이미 코드로 판정했으니 같은 조건을 다시 쓰지 마세요.
 6. 원문이 이 공고의 문서가 아니거나 공고 본문이 없으면 fields는 모두 빈 값, reasons는 빈 배열.
 """
@@ -419,7 +427,7 @@ def _blank_to_none(raw: Dict[str, Any]) -> Dict[str, Any]:
         if not (f.get("evidence") or "").strip():
             f["evidence"] = None
     for r in (raw.get("fit") or {}).get("reasons", []):
-        for k in ("evidence", "company_evidence", "company_doc"):
+        for k in ("evidence", "company_evidence", "company_doc", "action"):
             if k in r and not (r.get(k) or "").strip():
                 r[k] = None
     for k in ("notice_title", "organization"):

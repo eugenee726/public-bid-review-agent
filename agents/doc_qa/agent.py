@@ -19,7 +19,7 @@ from agents.common.util import user_query
 
 from agents.doc_qa.rag import DocRetriever
 from agents.common.report import render_doc_qa
-from agents.doc_qa.followup import resolve_notice, answer_from_notice, render_followup
+from agents.doc_qa.followup import resolve_target, ask_which, answer_from_fields, answer_from_notice, render_followup
 from agents.doc_qa.rag import DocQAPlan
 
 
@@ -50,16 +50,19 @@ def before_model_callback(
         if query:
             # 후속 질문("1번 공고 …", "이 공고 …") → 마지막 NoticeReview 보고서의 공고로 해소
             state = getattr(callback_context, "state", None)
-            notice = resolve_notice(query, state.get("notice_last_notices") if state is not None else None,
-                                    last_rank=state.get("notice_last_referenced") if state is not None else None)
+            notices = state.get("notice_last_notices") if state is not None else None
+            notice, ambiguous = resolve_target(query, notices,
+                                               last_rank=state.get("notice_last_referenced") if state is not None else None)
+            if ambiguous:
+                return LlmResponse(content=types.Content(parts=[types.Part(text=ask_which(notices))], role="model"))
             if notice and state is not None:
                 state["notice_last_referenced"] = notice.get("rank")   # 다음 질문의 "거기"가 이 공고를 가리키도록
             if notice:
-                res = answer_from_notice(query, notice)
+                res = answer_from_fields(query, notice) or answer_from_notice(query, notice)
                 if res is not None:
                     md = render_followup(query, res)
                     return LlmResponse(content=types.Content(parts=[types.Part(text=md)], role="model"))
-                query = f"{notice.get('title', '')} {query}"   # 원문 캐시가 없으면 공고명을 붙여 RAG 검색
+                query = f"{notice.get('title', '')} {query}"   # 원문을 끝내 못 얻으면 공고명을 붙여 검색
 
             payload = _handle(query)
 

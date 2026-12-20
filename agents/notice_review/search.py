@@ -185,12 +185,31 @@ def analyze_item(item: Dict[str, Any], profile: Dict[str, Any], use_company_rag:
     return analyze_notice(detail, profile, title_hint=item.get("title", ""), model=model, kind="grant")
 
 
+def _registration_closed(it: Dict[str, Any], now: datetime) -> bool:
+    """입찰: 자격등록 마감(없으면 입찰 마감)이 지났는가. 지원사업·날짜 없음은 False"""
+    b = it.get("bid") or {}
+    for s in (b.get("qualification_reg_dt"), b.get("close_dt")):
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+            try:
+                return datetime.strptime((s or "").strip(), fmt) < now
+            except ValueError:
+                continue
+    return False
+
+
 def _analyze_top(ranked: List[Dict[str, Any]], plan: NoticePlan):
     """상위 plan.analyze_topk건: 원문 확보 → 분석. 건별 실패가 전체를 막지 않도록 각각 try."""
     from .analyze import load_profile
 
     profile = load_profile(plan.profile)
-    top = ranked[: plan.analyze_topk]
+    # 입찰참가자격 등록 마감이 이미 지난 공고는 상세 판정 대상에서 뺀다 (실사용: 상위 3건 중 1건이 마감 지남)
+    now = datetime.now()
+    expired = [it for it in ranked if _registration_closed(it, now)]
+    live = [it for it in ranked if not _registration_closed(it, now)]
+    for it in expired:
+        it["expired"] = True
+    top = live[: plan.analyze_topk]
+    ranked = live + expired
     t0 = time.time()
 
     def work(item):
@@ -213,18 +232,21 @@ def _analyze_top(ranked: List[Dict[str, Any]], plan: NoticePlan):
         if cd.get("value") and not cd.get("unverified"):   # 근거 검증을 통과한 마감일만 반영
             item["close_date"] = cd["value"]
 
-    # 접수 중(마감 임박 순) → 마감일 미확인 → 마감 지난 공고 순으로 재정렬
-    # (검색 상위 3건이 모두 마감 공고였던 실제 사례 대응. 보고서의 '1번 공고' 번호도 이 순서를 따름)
+    # 검토할 가치가 있는 순서: Go → 조건부 → No-Go, 같은 판정 안에서는 접수 중(마감 임박 순) → 마감일 미확인 → 마감 지남
+    # (보고서·Slack의 '1번 공고' 번호와 후속 질문의 번호가 모두 이 순서를 따른다)
+    _sev = {"가능": 0, "확인 필요": 1, "불가": 2}
+
     def _order(it):
+        v = _sev.get(((it.get("analysis") or {}).get("fit") or {}).get("verdict"), 1)
         try:
             d = (datetime.strptime(it.get("close_date") or "", "%Y-%m-%d").date() - date.today()).days
         except ValueError:
-            return (1, 0)
-        return (0, d) if d >= 0 else (2, -d)
+            return (v, 1, 0)
+        return (v, 0, d) if d >= 0 else (v, 2, -d)
 
     top_sorted = sorted(top, key=_order)
-    ranked = top_sorted + ranked[len(top):]
-    closed = sum(1 for it in top if _order(it)[0] == 2)
+    ranked = top_sorted + [it for it in ranked if it not in top]
+    closed = sum(1 for it in top if _order(it)[1] == 2)
 
     meta = {
         "closed_in_top": closed,
@@ -236,5 +258,7 @@ def _analyze_top(ranked: List[Dict[str, Any]], plan: NoticePlan):
         "cost_usd": round(sum((r.get("meta") or {}).get("cost_usd", 0) or 0 for r in results), 4),
         "models": sorted({r.get("model") for r in results if r.get("model")}),
         "llm_skipped": sum(1 for r in results if r.get("status") == "hard_rule"),
+        "expired_skipped": len(expired),
+        "candidates": len(live) + len(expired),
     }
     return ranked, meta

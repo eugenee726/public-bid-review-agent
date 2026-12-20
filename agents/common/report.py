@@ -269,11 +269,12 @@ def build_report_model(query: str, payload: Dict[str, Any], today=None) -> Dict[
             "fields": [f for f in fields if f["key"] != "required_docs"], "required_docs": docs,
             "reasons": fit.get("reasons", []), "notes": fit.get("notes", []), "key_reason": _key_reason(fit),
             "company_docs": a.get("company_docs") or [], "status": status,
-            "fetched_via": src.get("fetched_via"), "model": a.get("model"),
+            "fetched_via": src.get("fetched_via"), "model": a.get("model"), "close_dt": st.get("close_dt"),
         })
+        cards[-1]["view"] = _card_view(cards[-1])
     rest = [{"rank": j, "title": it.get("title"), "close_date": it.get("close_date"), "url": it.get("url"),
              "kind_label": "입찰" if it.get("notice_type") == "bid" else "지원사업"}
-            for j, it in enumerate([x for x in items if not x.get("analysis")][:7], len(analyzed) + 1)]
+            for j, it in enumerate([x for x in items if not x.get("analysis") and not x.get("expired")][:5], len(analyzed) + 1)]
     cnt = {"가능": 0, "확인 필요": 0, "불가": 0}
     for c in cards:
         cnt[c["verdict"]] = cnt.get(c["verdict"], 0) + 1
@@ -287,6 +288,7 @@ def build_report_model(query: str, payload: Dict[str, Any], today=None) -> Dict[
         "profile": meta.get("profile"), "profile_note": meta.get("profile_note"),
         "analyzed": meta.get("analyzed", len(cards)), "models": meta.get("models") or [],
         "elapsed_s": meta.get("elapsed_s"), "cost_usd": meta.get("cost_usd"), "llm_skipped": meta.get("llm_skipped", 0),
+        "expired_skipped": meta.get("expired_skipped", 0), "candidates": meta.get("candidates") or len(items),
         "counts": cnt, "labels": (cards[0]["labels"] if cards else {}), "bid_mode": "bid" in kinds,
         "soonest": soonest, "closed": sum(1 for c in cards if (c["deadline_days"] or 0) < 0),
         "check_items": sum(1 for c in cards for r in c["reasons"] if r.get("verdict") == "확인 필요"),
@@ -297,82 +299,200 @@ def build_report_model(query: str, payload: Dict[str, Any], today=None) -> Dict[
 
 def _summary_counts(m: Dict[str, Any]) -> str:
     lab = m["labels"] or {}
-    return " · ".join(f"{verdict_text(v, lab, icon=False)} {m['counts'].get(v, 0)}" for v in ("가능", "확인 필요", "불가"))
+    return " · ".join(f"{_ICON[v]} {verdict_text(v, lab, icon=False)} {m['counts'].get(v, 0)}" for v in ("가능", "확인 필요", "불가"))
+
+
+# ---------------------------------------------------------------- 카드 요소 (화면·Word·Slack 공용)
+_WD = "월화수목금토일"
+
+
+def clean_quote(s: Any, limit: int = 90) -> str:
+    """인용 정리: 사내 자료 표 행('／ 항목 ／ 값 ／')은 '항목 · 값'으로, 길면 줄임"""
+    t = str(s or "").strip().strip("“”\"")
+    if "／" in t or t.count("|") >= 2:
+        t = " · ".join(c.strip() for c in re.split(r"[／|]", t)
+                       if c.strip() and c.strip() not in ("-", "–") and not re.fullmatch(r"[A-Z]{2,}-\d+", c.strip()))
+    t = re.sub(r"\s+", " ", t)
+    return t if len(t) <= limit else t[:limit - 1] + "…"
+
+
+def _short_dt(s: Any) -> str:
+    """'2026-12-21 10:00:00' → '12/21(월) 10:00'"""
+    from datetime import datetime
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            d = datetime.strptime(str(s or "").strip(), fmt)
+            return f"{d.month}/{d.day}({_WD[d.weekday()]})" + (f" {d:%H:%M}" if fmt != "%Y-%m-%d" else "")
+        except ValueError:
+            continue
+    return ""
+
+
+def _deadline_line(c: Dict[str, Any], today=None) -> str:
+    from datetime import date
+    parts = []
+    close = _short_dt(c.get("close_dt")) or (c["deadline"] if c.get("deadline_days") is not None else "")
+    if close:
+        parts.append(f"입찰 마감 {close}")
+    q = c.get("qualification_deadline")
+    if q:
+        qd = str(q)[:10]
+        if qd == (today or date.today()).isoformat():
+            parts.append(f"⏰ 자격등록 오늘 {str(q)[11:16]}")
+        else:
+            parts.append(f"자격등록 {_short_dt(q)}")
+    return " · ".join(parts) or c.get("deadline", "")
+
+
+def _evidence_text(r: Dict[str, Any]) -> str:
+    if r.get("source") == "api":
+        return clean_quote(str(r.get("evidence") or "").replace("나라장터 API: ", "나라장터: "))
+    return f"“{clean_quote(r.get('evidence'))}”" if r.get("evidence_verified") and r.get("evidence") else ""
+
+
+def _card_view(c: Dict[str, Any]) -> Dict[str, Any]:
+    """판정을 가른 조건 · 담당자 할 일 · 참여 준비 · 충족한 조건"""
+    reasons = c["reasons"]
+    bad = sorted([r for r in reasons if r.get("verdict") != "가능"],
+                 key=lambda r: (-_SEV.get(r.get("verdict"), 1),) + _reason_rank(r))
+    deciding = [{"condition": r.get("condition"), "verdict": r.get("verdict"),
+                 "ours": clean_quote(r.get("profile_value"), 80), "evidence": _evidence_text(r),
+                 "company": clean_quote(r.get("company_evidence"), 70) if r.get("company_evidence") else "",
+                 "company_doc": r.get("company_doc") or ""} for r in bad[:3]]
+    todo, alt = [], []
+    for r in bad:
+        a = (r.get("action") or "").strip()
+        if not a:
+            continue
+        if a.startswith("참여 제외"):
+            rest = a[len("참여 제외"):].strip(" ()")
+            if rest:
+                alt.append(rest)
+        elif a not in todo:
+            todo.append(a)
+    if c["verdict"] == "불가":
+        todo = []
+    f = {x["key"]: x["value"] for x in c["fields"]}
+    prep = []
+    if c["kind"] == "bid":
+        for label, key in (("공동수급", "joint_bid"), ("실적", "track_record_req"), ("인력", "staff_req")):
+            if f.get(key):
+                prep.append((label, clean_quote(f[key], 160)))
+        if c.get("eval_ratio"):
+            prep.append(("평가 비율", f"기술 {c['eval_ratio'].replace(':', ' : 가격 ')}"))
+    else:
+        for label, key in (("지원 규모", "support_amount"), ("신청 자격", "eligibility"), ("제외 대상", "exclusions")):
+            if f.get(key):
+                prep.append((label, clean_quote(f[key], 160)))
+    met = [clean_quote(r.get("condition"), 22) for r in reasons if r.get("verdict") == "가능"]
+    one_line = deciding[0]["condition"] if deciding else "주요 참가 자격 모두 충족"
+    if deciding and deciding[0]["ours"] and c["verdict"] == "불가":
+        one_line += f" (당사: {deciding[0]['ours']})"
+    return {"deciding": deciding, "todo": todo[:5], "alt": alt[:1], "prep": prep, "met": met, "one_line": one_line}
+
+
+def _clip(t: Any, n: int) -> str:
+    """n자 안에서 문장·구절 경계로 자른다"""
+    t = re.sub(r"\s+", " ", str(t or "")).strip()
+    if len(t) <= n:
+        return t
+    cut = max(t.rfind(x, 0, n) for x in (". ", ", ", "·", " ("))
+    return (t[:cut] if cut > n * 0.5 else t[:n - 1]).rstrip(" ,.(") + "…"
+
+
+def _short_title(query: str) -> str:
+    """'데이터 플랫폼 구축 입찰 보고 우리 들어갈 수 있는지 봐줘' → '데이터 플랫폼 구축 입찰'"""
+    m = re.split(r"\s(?:보고|봐|찾아|알려|있어|있나|올라온|중에|좀)\b", query or "", maxsplit=1)
+    return (m[0] if m and m[0].strip() else query).strip()[:40]
+
+
+def _company(m: Dict[str, Any]) -> str:
+    p = m.get("profile") or "회사"
+    q = re.search(r"'([^']+)'", p)
+    return q.group(1) if q else p
 
 
 def render_notice_report(query: str, payload: Dict[str, Any], today=None, model: Dict[str, Any] = None) -> str:
-    """공고 참여 검토서 (마크다운). 구성: 머리말 → 요약 → 공고 카드 → 기타 후보 → 안내
-    model을 넘기면 그것을 쓴다(같은 모델로 .docx·Slack 요약도 만들기 위해)."""
+    """공고 참여 검토서 (마크다운): 결론 → 공고별 카드(판정을 가른 조건 · 할 일 · 참여 준비) → 다른 후보 → 작성 정보"""
     m = model or build_report_model(query, payload, today)
-    L = [f"# {m['title']}", ""]
-    L.append(f"- 생성: {m['generated']}  ·  질의: {query}")
-    if m["profile"]:
-        note = f" ({m['profile_note']})" if m.get("profile_note") else ""
-        L.append(f"- 회사 프로필: **{m['profile']}**{note}")
-        L.append(f"- 분석: 상위 {m['analyzed']}건 · 모델 {', '.join(m['models']) or '-'} · {m['elapsed_s']}초 · "
-                 f"추정 비용 ${(m['cost_usd'] or 0):.3f}" + (f" · 정형 조건으로 LLM 생략 {m['llm_skipped']}건" if m["llm_skipped"] else ""))
-    for e in m["source_errors"]:
-        L.append(f"- ⚠️ 수집 오류: {e}")
-    L.append("")
     if not payload.get("items"):
-        L.append("관련 공고를 찾지 못했습니다. 검색어를 바꾸거나 기관명·분야(예: AI, 데이터, ISP)를 넣어 보세요.")
-        return "\n".join(L)
-
-    if m["cards"]:
-        L += ["## 요약", f"1. **판정**: {_summary_counts(m)} (상위 {len(m['cards'])}건)"]
-        if m["soonest"]:
-            s = m["soonest"]
-            L.append(f"2. **가장 임박한 마감**: {s['title']} — D-{s['deadline_days']}"
-                     + (f" (마감 지난 공고 {m['closed']}건 별도)" if m["closed"] else ""))
-        else:
-            L.append("2. **마감**: 접수 중인 공고를 확인하지 못함" + (f" (마감 지난 공고 {m['closed']}건)" if m["closed"] else ""))
-        L += [f"3. **사람이 확인할 조건**: {m['check_items']}개 (각 카드의 🟡 항목)", ""]
-
+        return f"# {m['title']}\n\n관련 공고를 찾지 못했습니다. 검색어를 넓히거나 기관명·분야(예: AI, 데이터, ISP)를 넣어 보세요."
+    L = [f"# {m['title']}: {_short_title(query)}", f"**{_company(m)}** 기준 · {m['generated'][:10]}", ""]
+    head = f"검색 {m['candidates']}건 중 상세 판정 {len(m['cards'])}건: {_summary_counts(m)}"
+    if m["expired_skipped"]:
+        head += f" · 자격등록 마감 지나 제외 {m['expired_skipped']}건"
+    L += [head, ""]
     for c in m["cards"]:
-        L.append(f"## {c['rank']}. [{c['title']}]({c['url']})")
-        L.append(f"**판정: {verdict_text(c['verdict'], c['labels'])}** · {c['kind_label']}"
-                 + (f" · {c['org']}" if c["org"] else "") + f"  \n핵심 사유: {c['key_reason']}")
+        v = c["view"]
+        L.append(f"## {c['rank']}. {c['title']}  {verdict_text(c['verdict'], c['labels'])}")
+        L.append(" · ".join(x for x in [c.get("org"), c["budget"], c.get("contract_method")] if x))
+        L.append(f"{_deadline_line(c, today)} · [공고 원문]({c['url']})")
         L.append("")
-        L.append(f"- **마감**: {c['deadline']}" + (f" · 입찰참가자격 등록 마감 {c['qualification_deadline']}" if c["qualification_deadline"] else ""))
-        if c["kind"] == "bid":
-            L.append(f"- **사업 규모**: {c['budget'] or '-'} · 계약 {c['contract_method'] or '-'} · 평가(기술:가격) {c['eval_ratio'] or '-'}")
-            L.append(f"- **면허 제한**: {', '.join(c['license_limits']) or '없음'} · **지역 제한**: {', '.join(c['region_limits']) or '없음(전국)'}")
-        for f in c["fields"]:
-            if f["value"] not in (None, "", []):
-                val = ", ".join(f["value"]) if isinstance(f["value"], list) else f["value"]
-                L.append(f"- **{f['label']}**: {val}")
-        if c["reasons"]:
-            L += ["", "| 조건 | 우리 회사 | 판정 | 공고 근거 | 회사 근거 |", "|---|---|---|---|---|"]
-            for r in c["reasons"]:
-                L.append("| " + " | ".join(_md_cell(x) for x in reason_row(r, c["labels"])) + " |")
-        for n in c["notes"]:
-            L.append(f"- ⚠️ {n}")
-        if c["required_docs"]:
-            L += ["", "**제출 서류 체크리스트**"] + [f"- [ ] {d}" for d in c["required_docs"]]
-        L += ["", f"<sub>원문 상태: {' · '.join(c['status']) if c['status'] else '정상'}"
-              + (f" · 참고한 사내 자료: {', '.join(c['company_docs'])}" if c["company_docs"] else "") + "</sub>", ""]
-
+        if c["verdict"] == "불가":
+            d = v["deciding"][0] if v["deciding"] else {}
+            L.append(f"**참여 불가 사유**: {v['one_line']}")
+            if d.get("evidence"):
+                L.append(f"> {d['evidence']}")
+            if v["alt"]:
+                L.append(f"참고: {v['alt'][0]}")
+            L.append("")
+            continue
+        if v["deciding"]:
+            L.append("**판정을 가른 조건**")
+            for d in v["deciding"]:
+                L.append(f"- {_ICON.get(d['verdict'], '')} **{d['condition']}** — {d['ours']}")
+                if d["evidence"]:
+                    L.append(f"  - 공고: {d['evidence']}")
+                if d["company"]:
+                    L.append(f"  - 회사: {d['company']} ({d['company_doc']})")
+        if v["todo"]:
+            L += ["", "**담당자가 할 일**"] + [f"- [ ] {t}" for t in v["todo"]]
+        if v["prep"] or c["required_docs"]:
+            L += ["", "**참여 준비**"] + [f"- {k}: {val}" for k, val in v["prep"]]
+            if c["required_docs"]:
+                L.append(f"- 제출 서류 ({len(c['required_docs'])}종)")
+                L += [f"  - [ ] {clean_quote(dname, 100)}" for dname in c["required_docs"]]
+        if v["met"]:
+            L += ["", f"<sub>충족한 조건 {len(v['met'])}개: {' · '.join(v['met'])}</sub>"]
+        L.append("")
     if m["rest"]:
-        L += ["## 기타 후보 (상세 분석 안 함)", "| # | 유형 | 제목 | 마감 | 링크 |", "|---:|---|---|---|---|"]
-        L += [f"| {r['rank']} | {r['kind_label']} | {_md_cell(r['title'])} | {r['close_date'] or '-'} | {r['url']} |" for r in m["rest"]]
+        L += ["## 다른 후보 (상세 판정 안 함)"]
+        L += [f"- {r['title']} · 마감 {r['close_date'] or '-'} · [원문]({r['url']})" for r in m["rest"]]
         L.append("")
-    L += ["---", f"> {m['disclaimer']}",
-          "> 세부 조건은 \"1번 공고 실적 요건은?\", 사내 자료는 \"우리 공공 AI 실적 있어?\"처럼 물어보시고, "
-          "공유하려면 \"검토서 슬랙으로 보내줘\"라고 입력하세요."]
+    L += ["---", f"<sub>{m['disclaimer']} 이어서 \"1번 공고 제출 서류\", \"거기 공동수급 돼?\"처럼 물어보세요. "
+                 f"작성: {m['generated']} · 모델 {', '.join(m['models']) or '-'} · {m['elapsed_s']}초 · 약 ${(m['cost_usd'] or 0):.2f}"
+                 + (f" · 코드 판정으로 AI 생략 {m['llm_skipped']}건" if m["llm_skipped"] else "") + "</sub>"]
     return "\n".join(L)
 
 
-def render_slack_summary(m: Dict[str, Any], max_cards: int = 8) -> str:
-    """결정자용 Slack 요약 (mrkdwn, 표 없이). 전문은 .docx 첨부."""
-    L = [f"*📋 {m['title']}* ({m['generated']})", f"질의: {m['query']} · 회사: {m['profile'] or '-'}",
-         f"판정: {_summary_counts(m)}"]
+def render_slack_summary(m: Dict[str, Any], max_cards: int = 6) -> str:
+    """결정자용 Slack 첫 화면 (mrkdwn): 판정 건수 → 검토할 공고(할 일 포함) → No-Go 한 줄씩. 전문은 Word 첨부"""
+    head = f"검색 {m['candidates']}건 · 상세 판정 {len(m['cards'])}건: {_summary_counts(m)}"
+    if m["expired_skipped"]:
+        head += f" · 마감 지나 제외 {m['expired_skipped']}건"
+    L = [f"*📋 {_short_title(m['query'])}* — {_company(m)} 참여 검토 ({m['generated'][5:10].replace('-', '/')})", head, ""]
     for c in m["cards"][:max_cards]:
-        extra = " · ".join(x for x in [c["deadline"], c["budget"]] if x)
-        L.append(f"{_ICON.get(c['verdict'], '')} *{verdict_text(c['verdict'], c['labels'], icon=False)}* "
-                 f"<{c['url']}|{c['title'][:60]}> ({extra}) — {c['key_reason'][:80]}")
-    L.append(f"👉 사람이 확인할 조건 {m['check_items']}개 · 전문은 첨부 문서 참고 · {m['disclaimer']}")
+        v = c["view"]
+        lab = verdict_text(c["verdict"], c["labels"], icon=False)
+        title = f"<{c['url']}|{c['title'][:50]}>"
+        if c["verdict"] == "불가":
+            L.append(f"🔴 *{lab}*  {title} — {_clip(v['one_line'], 60)}")
+            continue
+        L.append(f"{_ICON[c['verdict']]} *{lab}*  {c['rank']}. {title}" + (f" ({c['org']})" if c.get("org") else ""))
+        L.append("      " + " · ".join(x for x in [c["budget"], _deadline_line(c)] if x))
+        if v["todo"]:
+            L += [f"      {'①②③④⑤'[i]} {_clip(t, 60)}" for i, t in enumerate(v["todo"][:3])]
+        extra = []
+        jb = next((val for k, val in v["prep"] if k == "공동수급"), "")
+        if jb:
+            extra.append(f"공동수급: {_clip(jb, 28)}")
+        if c["required_docs"]:
+            extra.append(f"서류 {len(c['required_docs'])}종")
+        if extra:
+            L.append("      " + " · ".join(extra) + f"  (스레드에서 \"{c['rank']}번 서류\" 질문)")
+        L.append("")
+    L.append(f"📎 결재용 Word 검토서 첨부 · {m['disclaimer']}")
     return "\n".join(L)
-
 
 
 # ======================================================================
@@ -507,11 +627,15 @@ def _para(doc, text: str = "", bold: bool = False, size: float = 10, color: RGBC
     return p
 
 
+def _check(doc, text: str, size: float = 10):
+    _para(doc, f"☐ {text}", size=size)
+
+
 def render_docx(m: Dict[str, Any], path: str | Path) -> str:
-    """검토서 모델 → .docx 저장. 반환: 저장 경로"""
+    """검토서 모델 → .docx (결재용)
+    1쪽: 결론 요약 표 + 담당자 할 일 모음 / 검토 대상 공고마다 1쪽 / 참여 제외 공고 1쪽 / 부록: 전체 조건 판정 표·작성 정보"""
     doc = Document()
     sec = doc.sections[0]
-    # 조건 표(5열)를 읽기 좋게 A4 가로
     sec.orientation = WD_ORIENT.LANDSCAPE
     sec.page_width, sec.page_height = Cm(29.7), Cm(21.0)
     for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
@@ -522,81 +646,116 @@ def render_docx(m: Dict[str, Any], path: str | Path) -> str:
     doc.styles["Normal"].paragraph_format.space_after = Pt(3)
 
     labels = m.get("labels") or {}
-    doc.add_heading(m["title"], level=0)
-    _para(doc, f"생성 {m['generated']}  ·  질의: {m['query']}", size=9, color=_GREY)
-    if m.get("profile"):
-        note = f" ({m['profile_note']})" if m.get("profile_note") else ""
-        _para(doc, f"회사 프로필: {m['profile']}{note}", size=9, color=_GREY)
-        _para(doc, f"분석: 상위 {m['analyzed']}건 · 모델 {', '.join(m['models']) or '-'} · {m['elapsed_s']}초 · "
-                   f"추정 비용 ${(m.get('cost_usd') or 0):.3f}"
-                   + (f" · 정형 조건으로 LLM 생략 {m['llm_skipped']}건" if m.get("llm_skipped") else ""),
-              size=9, color=_GREY)
-    for e in m.get("source_errors") or []:
-        _para(doc, f"⚠ 수집 오류: {e}", size=9)
-
     cards = m.get("cards") or []
-    if cards:
-        doc.add_heading("요약", level=1)
-        counts = " · ".join(f"{verdict_text(v, labels, icon=False)} {m['counts'].get(v, 0)}건" for v in ("가능", "확인 필요", "불가"))
-        rows = [(c["rank"], c["kind_label"], c["title"], verdict_text(c["verdict"], c["labels"], icon=False),
-                 c["deadline"], c["budget"] or "-", c["key_reason"]) for c in cards]
-        _para(doc, f"판정: {counts} (상위 {len(cards)}건) · 사람이 확인할 조건 {m['check_items']}개", bold=True)
-        if m.get("soonest"):
-            s = m["soonest"]
-            _para(doc, f"가장 임박한 마감(No-Go 제외): {s['title']} — D-{s['deadline_days']}")
-        _table(doc, ("#", "유형", "공고", "판정", "마감", "규모", "핵심 사유"), rows,
-               widths_cm=(0.8, 1.6, 8.0, 2.2, 4.0, 2.2, 7.0), verdict_col=3, verdicts=[c["verdict"] for c in cards])
+    live = [c for c in cards if c["verdict"] != "불가"]
+    nogo = [c for c in cards if c["verdict"] == "불가"]
 
-    for c in cards:
+    # ---------------- 1쪽: 결론
+    doc.add_heading(m["title"], level=0)
+    _para(doc, f"{_company(m)} 기준 · {m['generated'][:10]} · 검색: {_short_title(m['query'])}", size=9, color=_GREY)
+    head = f"검색 {m['candidates']}건 중 상세 판정 {len(cards)}건 — " + " · ".join(
+        f"{verdict_text(v, labels, icon=False)} {m['counts'].get(v, 0)}건" for v in ("가능", "확인 필요", "불가"))
+    if m.get("expired_skipped"):
+        head += f" (자격등록 마감 지나 제외 {m['expired_skipped']}건)"
+    _para(doc, head, bold=True, size=11)
+    if cards:
+        _table(doc, ("#", "판정", "공고", "기관", "금액", "마감", "핵심 사유"),
+               [(c["rank"], verdict_text(c["verdict"], c["labels"], icon=False), c["title"], c.get("org") or "-",
+                 c["budget"] or "-", _deadline_line(c), c["view"]["one_line"]) for c in cards],
+               widths_cm=(0.8, 2.0, 7.2, 3.6, 2.0, 4.6, 5.9), verdict_col=1, verdicts=[c["verdict"] for c in cards])
+    todos = [(c, t) for c in live for t in c["view"]["todo"]]
+    if todos:
+        doc.add_heading("담당자가 할 일", level=2)
+        for c, t in todos:
+            _check(doc, f"[{c['rank']}번] {t}")
+    _para(doc, m["disclaimer"], size=8.5, color=_GREY)
+
+    # ---------------- 검토 대상 공고 (Go·조건부): 공고마다 1쪽
+    for c in live:
+        v = c["view"]
         doc.add_page_break()
         doc.add_heading(f"{c['rank']}. {c['title']}", level=1)
         p = _para(doc)
-        r = p.add_run(f"판정: {verdict_text(c['verdict'], c['labels'], icon=False)}")
+        r = p.add_run(verdict_text(c["verdict"], c["labels"], icon=False))
         r.bold = True
-        _set_font(r, 12)
-        _set_font(p.add_run(f"   ·  {c['kind_label']}" + (f" · {c['org']}" if c.get("org") else "")), 10)
-        _para(doc, f"핵심 사유: {c['key_reason']}")
+        _set_font(r, 13)
+        _set_font(p.add_run(f"   {v['one_line']}"), 10)
+        _kv_table(doc, [("기관", c.get("org")), ("금액", c["budget"] or "-"),
+                        ("계약 방법", " · ".join(x for x in [c.get("contract_method"), c.get("award_method")] if x) or "-"),
+                        ("평가 비율", f"기술 {c['eval_ratio'].replace(':', ' : 가격 ')}" if c.get("eval_ratio") else "-"),
+                        ("마감", _deadline_line(c))])
         link = _para(doc, "공고 원문: ", size=9)
         _hyperlink(link, c.get("url") or "-", c.get("url"))
+        if v["deciding"]:
+            doc.add_heading("판정을 가른 조건", level=2)
+            for d in v["deciding"]:
+                pp = _para(doc, style="List Bullet")
+                rr = pp.add_run(f"{d['condition']} ({verdict_text(d['verdict'], c['labels'], icon=False)})")
+                rr.bold = True
+                _set_font(rr, 10)
+                _set_font(pp.add_run(f" — {d['ours']}"), 10)
+                if d["evidence"]:
+                    _para(doc, f"    공고: {d['evidence']}", size=8.5, color=_GREY)
+                if d["company"]:
+                    _para(doc, f"    회사: {d['company']} ({d['company_doc']})", size=8.5, color=_GREY)
+        if v["todo"]:
+            doc.add_heading("담당자가 할 일", level=2)
+            for t in v["todo"]:
+                _check(doc, t)
+        if v["prep"] or c["required_docs"]:
+            doc.add_heading("참여 준비", level=2)
+            if v["prep"]:
+                _kv_table(doc, v["prep"])
+            if c["required_docs"]:
+                _para(doc, f"제출 서류 ({len(c['required_docs'])}종)", bold=True, size=10)
+                for dname in c["required_docs"]:
+                    _check(doc, clean_quote(dname, 140), size=9.5)
+        if v["met"]:
+            _para(doc, f"충족한 조건 {len(v['met'])}개: {' · '.join(v['met'])}", size=8.5, color=_GREY)
 
-        pairs = [("마감", c["deadline"])]
-        if c.get("qualification_deadline"):
-            pairs.append(("입찰참가자격 등록 마감", c["qualification_deadline"]))
-        if c["kind"] == "bid":
-            pairs += [("사업 규모(기초금액)", c["budget"] or "-"), ("계약 방법", c.get("contract_method")),
-                      ("낙찰자 결정", c.get("award_method")), ("평가 비율(기술:가격)", c.get("eval_ratio")),
-                      ("면허 제한", c["license_limits"] or "없음"), ("지역 제한", c["region_limits"] or "없음(전국)")]
-        for f in c["fields"]:
-            if f["value"] not in (None, "", []):
-                pairs.append((f["label"] + (" (근거 미검증)" if f.get("unverified") else ""), f["value"]))
-        doc.add_heading("공고 정보", level=2)
-        _kv_table(doc, pairs)
+    # ---------------- 참여 제외 공고: 한 쪽에 모아서
+    if nogo:
+        doc.add_page_break()
+        doc.add_heading("참여 제외 공고 (No-Go)", level=1)
+        for c in nogo:
+            v = c["view"]
+            pp = _para(doc)
+            rr = pp.add_run(f"{c['rank']}. {c['title']}")
+            rr.bold = True
+            _set_font(rr, 10.5)
+            _set_font(pp.add_run(f"  ({' · '.join(x for x in [c.get('org'), c['budget']] if x)})"), 9)
+            _para(doc, f"사유: {v['one_line']}", size=10)
+            d = v["deciding"][0] if v["deciding"] else {}
+            if d.get("evidence"):
+                _para(doc, f"공고: {d['evidence']}", size=8.5, color=_GREY)
+            if v["alt"]:
+                _para(doc, f"참고: {v['alt'][0]}", size=9)
 
-        if c["reasons"]:
-            doc.add_heading("조건별 판정", level=2)
-            _table(doc, REASON_HEADERS, [reason_row(r, c["labels"], icon=False) for r in c["reasons"]],
-                   widths_cm=(4.6, 4.2, 2.4, 7.4, 7.0), verdict_col=2, verdicts=[r.get("verdict") for r in c["reasons"]])
-        if c["notes"]:
-            doc.add_heading("유의 사항", level=2)
-            for n in c["notes"]:
-                _para(doc, n, style="List Bullet", size=9.5)
-        if c["required_docs"]:
-            doc.add_heading("제출 서류 체크리스트", level=2)
-            for d in c["required_docs"]:
-                _para(doc, f"☐ {d}", size=9.5)
-        st = " · ".join(c["status"]) if c["status"] else "정상"
-        if c.get("company_docs"):
-            st += f" · 참고한 사내 자료: {', '.join(c['company_docs'])}"
-        _para(doc, f"원문 상태: {st}", size=8.5, color=_GREY)
-
+    # ---------------- 부록: 전체 조건 판정 표
+    doc.add_page_break()
+    doc.add_heading("부록 — 조건별 판정 전체 (근거 인용)", level=1)
+    for c in cards:
+        if not c["reasons"]:
+            continue
+        doc.add_heading(f"{c['rank']}. {c['title']}", level=2)
+        rows = []
+        for r in c["reasons"]:
+            ev = _evidence_text(r) or "근거 없음"
+            ce = f"{clean_quote(r.get('company_evidence'), 80)} ({r.get('company_doc') or '-'})" if r.get("company_evidence") else "-"
+            rows.append((r.get("condition"), clean_quote(r.get("profile_value"), 80),
+                         verdict_text(r.get("verdict"), c["labels"], icon=False), ev, ce))
+        _table(doc, REASON_HEADERS, rows, widths_cm=(4.6, 5.0, 2.2, 7.0, 7.0), verdict_col=2,
+               verdicts=[r.get("verdict") for r in c["reasons"]])
+        if c["status"]:
+            _para(doc, f"원문 상태: {' · '.join(c['status'])}", size=8, color=_GREY)
     if m.get("rest"):
-        doc.add_heading("기타 후보 (상세 분석 안 함)", level=1)
-        _table(doc, ("#", "유형", "제목", "마감", "링크"),
-               [(r["rank"], r["kind_label"], r["title"], r.get("close_date"), r.get("url")) for r in m["rest"]],
-               widths_cm=(0.8, 1.6, 10.0, 2.4, 11.0))
-
+        doc.add_heading("다른 후보 (상세 판정 안 함)", level=2)
+        _table(doc, ("제목", "마감", "링크"), [(r["title"], r.get("close_date"), r.get("url")) for r in m["rest"]],
+               widths_cm=(11.0, 2.6, 12.4))
     _para(doc)
-    _para(doc, m["disclaimer"], size=9, color=_GREY)
+    _para(doc, f"작성 {m['generated']} · 모델 {', '.join(m['models']) or '-'} · {m['elapsed_s']}초 · 약 ${(m.get('cost_usd') or 0):.2f}"
+               + (f" · 코드 판정으로 AI 생략 {m['llm_skipped']}건" if m.get("llm_skipped") else ""), size=8, color=_GREY)
+
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(path))
