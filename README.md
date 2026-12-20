@@ -6,7 +6,7 @@
 
 **사용 방식**: 팀 Slack 채널에서 `@공고검토봇`에게 묻는 챗봇, 또는 개발용 웹 화면(ADK web).
 
-프로젝트 보고서 [docs/report.md](docs/report.md) · 기획서 [docs/proposal.md](docs/proposal.md) · 평가 결과 [docs/evaluation.md](docs/evaluation.md) · 설계 판단 기록 [docs/decision_log.md](docs/decision_log.md)
+프로젝트 보고서 [docs/report.md](docs/report.md) · 기획서 [docs/proposal.md](docs/proposal.md) · 설계 문서 [흐름도](docs/01_flowchart.md) · [시퀀스](docs/02_sequence.md) · [파이프라인](docs/03_pipeline.md) · [규칙 정책](docs/04_rules_policy.md) · 평가 결과 [docs/evaluation.md](docs/evaluation.md) · 설계 판단 기록 [docs/decision_log.md](docs/decision_log.md)
 
 ---
 
@@ -66,7 +66,7 @@ config/
 data/raw/company/            가상 사내 자료 6종 (회사소개·실적·인력·인증·과거 제안 2건)
 eval/                        평가 (정답셋·실행 스크립트·결과·사람 검수 시트)
 tests/                       단위 테스트 102개 (API 호출 없음)
-docs/                        기획서 · 평가 결과 · 설계 판단 기록
+docs/                        보고서 · 기획서 · 설계 문서 4종(01~04) · 평가 결과 · 설계 판단 기록
 ```
 
 | 역할 | 모델 |
