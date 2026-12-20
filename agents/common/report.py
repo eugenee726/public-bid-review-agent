@@ -402,8 +402,14 @@ def _clip(t: Any, n: int) -> str:
 
 def _short_title(query: str) -> str:
     """'데이터 플랫폼 구축 입찰 보고 우리 들어갈 수 있는지 봐줘' → '데이터 플랫폼 구축 입찰'"""
-    m = re.split(r"\s(?:보고(?!서)|봐|찾아|알려|정리|다시|있어|있나|올라온|중에|좀|뭐)", query or "", maxsplit=1)
-    return (m[0] if m and m[0].strip() else query).strip()[:40]
+    q = (query or "").strip()
+    while True:  # 앞에 붙은 구어체 말머리 ("그럼 지금 올라온 …") 떼기
+        q2 = re.sub(r"^(?:그럼|근데|그러면|그리고|혹시|지금|올라온|새로)\s+", "", q)
+        if q2 == q:
+            break
+        q = q2
+    m = re.split(r"\s(?:보고(?!서)|봐|보여|찾아|알려|정리|다시|있어|있나|올라온|중에|좀|뭐)", q, maxsplit=1)
+    return (m[0] if m and m[0].strip() else q).strip()[:40]
 
 
 def _run_info(m: Dict[str, Any]) -> str:

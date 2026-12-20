@@ -1,0 +1,3 @@
+﻿scenario,title,turns,turns_ok,auto,human,latency_s,fail_reason
+r01,목록 → 번호로 웹 조사 → 같은 공고 조항,3,3,성공,,18.9,
+r02,판정 → 지시어로 발주기관 소식 → 일반 동향 질문은 가로채지 않음,4,4,성공,,72.8,
