@@ -106,7 +106,7 @@ def _not_a_search(query: str) -> Optional[str]:
     jamo_only = bool(compact) and re.fullmatch(r"[ㄱ-ㅎㅏ-ㅣ]+", compact)
     too_short = len(compact) <= 2 and not re.search(r"[A-Za-z]", compact)   # "AI", "SW" 같은 영문 검색어는 허용
     if (jamo_only or too_short) and not _SEARCH_HINT.search(query or "") and not _picked_numbers(query):   # "2번"은 되묻기 답
-        return "공고 검색어로 보기 어려워 검색하지 않았습니다. `데이터 품질관리 입찰 찾아줘`처럼 분야와 함께 말씀해 주세요."
+        return '검색어로 보기 어려워 공고를 찾지 않았어요. 예) "데이터 품질관리 입찰 찾아줘"처럼 분야와 함께 말씀해 주세요.'
     return None
 
 

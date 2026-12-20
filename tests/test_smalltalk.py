@@ -27,7 +27,7 @@ class TestSmallTalk(unittest.TestCase):
 
     def test_guide_is_for_bid_review(self):
         self.assertIn("입찰", GUIDE)
-        self.assertIn("2번 자세히", GUIDE)
+        self.assertIn("2번 공고 자세히", GUIDE)
 
 
 class TestSearchGate(unittest.TestCase):
