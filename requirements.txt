@@ -13,6 +13,8 @@ litellm==1.82.6
 anthropic==2.12.0
 # 검토서 Word(.docx) 내보내기
 python-docx==1.2.0
+# HWP(5.x) 첨부 읽기 (나라장터 첨부의 약 절반이 HWP·HWPX)
+olefile==0.47
 pandas==2.3.3
 matplotlib==3.11.2
 tabulate==0.10.0

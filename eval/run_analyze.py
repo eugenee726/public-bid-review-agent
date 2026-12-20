@@ -100,6 +100,10 @@ def main_bid(args):
             "id": g["id"], "gold": gv, "pred": pv, "pred_raw": rv, "correct": gv == pv,
             "critical": gv == "불가" and pv == "가능", "critical_raw": gv == "불가" and rv == "가능",
             "over_hold": gv in ("가능", "불가") and pv == "확인 필요",
+            # 기회 손실: 참여할 수 있는(정답 Go·조건부) 공고를 No-Go로 판정 → 아예 검토 대상에서 빠짐
+            "missed_opportunity": gv in ("가능", "확인 필요") and pv == "불가",
+            # 원문 확보: AI 판정 대상 중 공고 원문을 읽었고 미확인 첨부가 없는 건
+            "source_ok": out.get("status") == "ok" and not any("미확인" in n for n in (out.get("source") or {}).get("notes", [])),
             "hard_rule": out.get("status") == "hard_rule",
             "downgraded": sum(1 for r in reasons if r.get("original_verdict")),
             "company_quotes": sum(1 for r in reasons if r.get("company_evidence") and r.get("source") != "api"),
@@ -132,6 +136,8 @@ def main_bid(args):
         "check_needed_ratio": round((vdf["pred"] == "확인 필요").mean(), 3),
         "over_hold": int(vdf["over_hold"].sum()),
         "hard_rule_skipped_llm": int(vdf["hard_rule"].sum()),
+        "missed_opportunity": int(vdf["missed_opportunity"].sum()),
+        "source_ok_ratio": round(vdf.loc[~vdf["hard_rule"], "source_ok"].mean(), 3) if (~vdf["hard_rule"]).any() else None,
         "company_quotes": int(vdf["company_quotes"].sum()),
         "company_quotes_dropped": int(vdf["company_quotes_dropped"].sum()),
         "reasons_downgraded": int(vdf["downgraded"].sum()),

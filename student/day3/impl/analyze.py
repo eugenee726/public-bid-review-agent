@@ -156,8 +156,8 @@ def _attachments(links: List[Dict[str, str]], base_url: str, page_text: str = ""
 
 
 def unparsed_attachments(atts: List[Dict[str, Any]]) -> int:
-    """자동으로 읽지 못한 첨부 수 (PDF 중 파싱 성공한 것만 제외)."""
-    return sum(1 for a in atts if not (a.get("type") == "pdf" and a.get("parsed")))
+    """자동으로 읽지 못한 첨부 수 (형식과 무관하게 텍스트를 확보한 첨부·같은 문서의 PDF 판이 있는 첨부는 제외)."""
+    return sum(1 for a in atts if not a.get("parsed"))
 
 
 def _clean_text(s: str) -> str:
@@ -210,14 +210,44 @@ def fetch_detail(url: str, use_cache: bool = True, allow_web_fetch: bool = True)
     return res
 
 
-MAX_BID_PDFS = 3
+MAX_BID_PDFS = 3   # (이전 이름, 호환용)
+MAX_BID_DOCS = 4
+READABLE_TYPES = {"pdf", "hwp", "hwpx", "docx"}
+
+
+def fetch_attachment(url: str, use_cache: bool = True) -> Dict[str, Any]:
+    """나라장터 첨부 1개 → 텍스트. 형식은 내용으로 판별(PDF·HWP·HWPX·DOCX). 반환 형식은 fetch_detail과 같음."""
+    cp = _cache_path(url)
+    if use_cache and cp.exists():
+        try:
+            d = json.loads(cp.read_text(encoding="utf-8"))
+        except ValueError:   # 쓰다 끊긴 캐시 → 다시 받기
+            d = {}
+        if d.get("status") == "ok" or d.get("kind") not in ("hwp", "", None):   # 예전 'HWP 미지원' 캐시는 다시 시도
+            return d
+    from .doc_text import extract_text
+    res: Dict[str, Any] = {"url": url, "status": "error", "kind": "", "text": "", "attachments": [],
+                           "fetched_via": "http", "notes": [], "error": ""}
+    try:
+        r = requests.get(url, headers=HTTP_HEADERS, timeout=30)
+        r.raise_for_status()
+        kind, text = extract_text(r.content)
+        res.update(kind=kind, status="ok" if text.strip() else "error", text=text,
+                   error="" if text.strip() else "본문 텍스트 없음")
+    except Exception as e:
+        res["error"] = f"{type(e).__name__}: {str(e)[:150]}"
+    NOTICE_CACHE.mkdir(parents=True, exist_ok=True)
+    tmp = cp.with_suffix(".tmp")
+    tmp.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8", errors="replace")
+    tmp.replace(cp)
+    return res
 
 
 def fetch_bid_detail(notice: Dict[str, Any], use_cache: bool = True) -> Dict[str, Any]:
     """
     나라장터 입찰공고 원문 확보. 상세 웹페이지는 자바스크립트로 그려져 직접 읽기 어려우므로
-    API가 주는 첨부(공고서·제안요청서) 중 PDF를 내려받아 합친다 (실측: IT 용역 30건 중 28건에 PDF 공고서).
-    HWP·ZIP 등은 읽지 않고 '미확인 첨부'로 남긴다 (후처리 R4).
+    API가 주는 첨부(공고서·제안요청서)를 내려받아 합친다. PDF·HWP·HWPX·DOCX를 읽고(doc_text.py),
+    ZIP·암호화 HWP 등 읽지 못한 첨부는 '미확인 첨부'로 남긴다 (후처리 R4).
     """
     atts = [dict(a) for a in notice.get("attachments", [])]
     res: Dict[str, Any] = {"url": notice.get("url", ""), "status": "error", "kind": "bid", "text": "",
@@ -231,22 +261,42 @@ def fetch_bid_detail(notice: Dict[str, Any], use_cache: bool = True) -> Dict[str
         if own_no and other:
             a["mismatch"] = other[0]
             res["notes"].append(f"첨부 '{a['name'][:40]}'는 다른 공고({other[0]})의 파일로 보여 제외")
-    for a in [a for a in atts if a.get("type") == "pdf" and a.get("url") and not a.get("mismatch")][:MAX_BID_PDFS]:
-        d = fetch_detail(a["url"], use_cache=use_cache, allow_web_fetch=False)
+    # 같은 문서의 PDF·HWP 판이 함께 올라온 경우(실측 다수) PDF만 읽고 HWP 판은 '같은 문서'로 처리
+    stem = lambda n: re.sub(r"\.(pdf|hwpx?|docx?)$", "", (n or "").strip(), flags=re.I)
+    pdf_stems = {stem(a.get("name")) for a in atts if a.get("type") == "pdf" and not a.get("mismatch")}
+    readable = []
+    for a in atts:
+        if a.get("mismatch") or not a.get("url") or a.get("type") not in READABLE_TYPES:
+            continue
+        if a.get("type") != "pdf" and stem(a.get("name")) in pdf_stems:
+            a["parsed"], a["duplicate_of_pdf"] = True, True
+            continue
+        readable.append(a)
+    readable.sort(key=lambda a: a.get("type") != "pdf")   # PDF 먼저
+    for a in readable[:MAX_BID_DOCS]:
+        d = fetch_attachment(a["url"], use_cache=use_cache)
         if d["status"] == "ok" and d.get("text"):
             parts.append(f"[첨부: {a['name']}]\n{_clean_text(d['text'])}")
-            a["parsed"] = True
+            a["parsed"], a["parsed_as"] = True, d.get("kind")
         else:
             a["parsed"] = False
             errors.append(f"{a['name']}: {d.get('error') or d.get('status')}")
     n_unread = unparsed_attachments(atts)
     if n_unread:
-        kinds = sorted({a["type"].upper() for a in atts if not (a["type"] == "pdf" and a.get("parsed"))})
+        kinds = sorted({a["type"].upper() for a in atts if not a.get("parsed")})
         res["notes"].append(f"첨부 {n_unread}건 미확인 ({'/'.join(kinds)}: 자동 분석 미지원 또는 실패)")
     if parts:
         res.update(status="ok", text="\n\n".join(parts))
     else:
         res["error"] = "; ".join(errors) or "PDF 첨부 없음"
+    # 합친 원문을 공고 주소 기준으로도 저장 → Day2 후속 질문("1번 공고 …")이 같은 원문으로 답한다
+    # (첨부 단위로만 저장하던 때는 후속 질문이 원문을 찾지 못하고 사내 자료를 검색했음: 시나리오 s01 실측)
+    if res.get("url"):
+        try:
+            NOTICE_CACHE.mkdir(parents=True, exist_ok=True)
+            _cache_path(res["url"]).write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
     return res
 
 

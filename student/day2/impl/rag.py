@@ -83,6 +83,20 @@ def generate_answer(query: str, contexts: List[Dict[str, Any]]) -> str:
     return claude_text(build_generation_prompt(query, contexts), system=GEN_SYSTEM, max_tokens=1500, effort="low")
 
 
+def with_index_gate(plan: Day2Plan) -> Day2Plan:
+    """인덱스 폴더에 gate.json이 있으면 그 기준값을 쓴다 (문서 종류마다 유사도 분포가 달라서, eval/run_company_qa.py)."""
+    import dataclasses
+    import json
+    p = os.path.join(plan.index_dir, "gate.json")
+    if not os.path.exists(p):
+        return plan
+    try:
+        g = json.load(open(p, encoding="utf-8"))
+        return dataclasses.replace(plan, min_score=float(g["min_score"]), confident_score=float(g["confident_score"]))
+    except Exception:
+        return plan
+
+
 class Day2Agent:
     def __init__(self, plan_defaults: Day2Plan = Day2Plan()):
         self.plan_defaults = plan_defaults
@@ -113,7 +127,7 @@ class Day2Agent:
         return contexts, dense_scores
 
     def handle(self, query: str, plan: Day2Plan = None) -> Dict[str, Any]:
-        plan = plan or self.plan_defaults
+        plan = with_index_gate(plan or self.plan_defaults)
         emb = Embeddings(model=plan.embedding_model)
         contexts, dense_scores = self.retrieve(query, plan, emb)
         gate = _gate(dense_scores, plan)

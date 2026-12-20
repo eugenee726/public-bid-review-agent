@@ -27,6 +27,26 @@ import time
 from eval.common import DATA_DIR, load_jsonl, save_csv
 
 
+REFUSALS = ("문서에서 근거를 찾지 못했습니다", "충분한 근거를 찾지 못했습니다", "원문에서 근거를 확인하지 못했습니다")
+
+
+def answer_part(reply: str, query: str) -> str:
+    """판정용 본문만 남긴다 (v2, 2026-12-20).
+    v1은 응답 전체를 봐서, 질문 되풀이·근거 표(검색 조각)에 든 단어 때문에 '근거 없음' 답도 통과로 셌다 (자동 9/10 vs 실제 약 4/10).
+    - 머리말(front-matter)·'질의:'·'질문:' 줄 제거, 질문 문장 자체 제거
+    - Day2 RAG 응답은 '## 답변' 구간만, 근거 표(## 근거) 이후는 제거
+    - 거절 문구가 있으면 빈 문자열 (거절이 정답인 턴은 check.any에 거절 문구를 넣어 별도 처리)"""
+    if "## 답변" in reply:
+        reply = reply.split("## 답변", 1)[1]
+    elif "# Day2 – RAG 요약" in reply:
+        reply = ""                                     # 게이트가 거절해 답변 구간이 없음
+    reply = reply.split("## 근거")[0].split("**근거 (원문 인용)**")[0]
+    keep = [l for l in reply.splitlines()
+            if not l.startswith(("query:", "saved:", "route:", "output_schema", "type:", "- 질의", "- 질문", "**질의"))]
+    out = "\n".join(keep).replace(query, "")
+    return out
+
+
 def _dry_run_slack():
     """Slack 전송을 기록만 하는 가짜 함수로 교체."""
     import student.day3.agent as d3
@@ -65,12 +85,20 @@ async def run_scenario(sc, root):
         reply = "\n".join(texts)
         agent = transferred or ("CLARIFY" if author == root.name else author)
         chk = t.get("check") or {}
-        content_ok = (not chk.get("any") or any(k in reply for k in chk["any"])) and \
-                     not any(k in reply for k in chk.get("none", []))
+        body = answer_part(reply, t["q"])
+        expects_refusal = any(r in " ".join(chk.get("any", [])) for r in ("근거를 찾지 못했습니다", "확인되지"))
+        refused = any(r in reply for r in REFUSALS) or (not body.strip() and "# Day2" in reply)
+        hay = reply if expects_refusal else body
+        content_ok = (not chk.get("any") or any(k in hay for k in chk["any"])) and \
+                     not any(k in hay for k in chk.get("none", [])) and (expects_refusal or not refused)
+        # v1 방식(응답 전체)도 함께 기록해 두 판정의 차이를 보고
+        content_ok_v1 = (not chk.get("any") or any(k in reply for k in chk["any"])) and \
+                        not any(k in reply for k in chk.get("none", []))
         agent_ok = agent == t["expect_agent"]
         rows.append({"scenario": sc["id"], "title": sc["title"], "turn": i, "query": t["q"],
                      "expect_agent": t["expect_agent"], "agent": agent, "agent_ok": agent_ok,
                      "content_ok": content_ok and not err, "turn_ok": agent_ok and content_ok and not err,
+                     "turn_ok_v1": agent_ok and content_ok_v1 and not err, "refused": refused,
                      "latency_s": round(time.time() - t0, 1), "goal": t["goal"], "error": err,
                      "reply": reply[:1500]})
         print(f"  {sc['id']}-{i} {'✓' if rows[-1]['turn_ok'] else '✗'} {agent} ({rows[-1]['latency_s']}s) {t['q'][:30]}")
@@ -105,6 +133,7 @@ def main():
     print(f"\n== 업무 시나리오 {len(sdf)}개 (자동 판정, 사람 확인 전) ==")
     print(f"  성공 {c['성공']} · 부분 {c['부분']} · 실패 {c['실패']}   턴 통과 {int(tdf['turn_ok'].sum())}/{len(tdf)}")
     print(f"  담당 에이전트 일치 {int(tdf['agent_ok'].sum())}/{len(tdf)}   Slack dry-run 호출 {slack_calls}")
+    print(f"  (참고) v1 판정 방식이었다면 턴 통과 {int(tdf['turn_ok_v1'].sum())}/{len(tdf)}")
     for r in sdf.itertuples():
         if r.auto != "성공":
             print(f"  [{r.scenario}] {r.auto}: {r.fail_reason}")

@@ -1,0 +1,2 @@
+﻿index,n_answerable,n_unanswerable,hit@1,hit@3,hit@5,mrr,old_min,old_conf,old_answerable_pass,new_min,new_conf,new_answerable_pass,new_unanswerable_pass_at_min
+indices/day2,24,6,14,23,24,0.758,0.45,0.54,11,0.31,0.61,23,6
