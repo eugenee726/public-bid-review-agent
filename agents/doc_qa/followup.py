@@ -64,6 +64,17 @@ def resolve_notice(query: str, notices: Optional[List[Dict[str, Any]]],
     return resolve_target(query, notices, last_rank)[0]
 
 
+_ONLY_NUMBER = re.compile(r"^\s*(\d+)\s*(번|번째)?\s*(공고|거|요|이요)?\s*[.!?]?\s*$")
+
+
+def expand_pending(query: str, pending: Optional[str]) -> Optional[str]:
+    """되물은 뒤 "2번"처럼 번호만 답하면 앞의 질문을 이어 붙인다: ("2번", "제출 서류 뭐 있어?") → "2번 공고 제출 서류 뭐 있어?" """
+    m = _ONLY_NUMBER.match(query or "")
+    if not (m and pending):
+        return None
+    return f"{m.group(1)}번 공고 {pending}"
+
+
 def ask_which(notices: List[Dict[str, Any]]) -> str:
     lines = ["어느 공고를 말씀하시는지 번호로 알려 주세요. (예: \"1번 공고 제출 서류\")"]
     lines += [f"{n['rank']}. {n.get('title', '')}" for n in notices[:6]]
@@ -97,6 +108,11 @@ def answer_from_fields(query: str, notice: Dict[str, Any]) -> Optional[Dict[str,
         return None
     key, label = hits[0]
     f = (notice.get("fields") or {}).get(key)
+    if (not f or not f.get("value")) and key == "joint_bid" and (notice.get("bid") or {}).get("joint_contract"):
+        # 원문에서 못 뽑았으면 나라장터 API의 공동수급 방식으로 답한다 (예: 원문 첨부가 다른 공고 파일이었던 경우)
+        jc = notice["bid"]["joint_contract"]
+        return {"notice": notice, "found": True, "answer": f"공동수급: 나라장터 공고 정보상 '{jc}' 방식으로 등록되어 있습니다.",
+                "quotes": [], "dropped_quotes": 0, "source_notes": ["나라장터 API 공고 정보 기준 (세부 조건은 공고 원문 확인)"]}
     if not f or not f.get("value"):
         return None
     v = f["value"]
@@ -163,6 +179,19 @@ def answer_from_notice(query: str, notice: Dict[str, Any]) -> Optional[Dict[str,
         "dropped_quotes": len(out.get("quotes", [])) - len(verified),
         "source_notes": detail.get("notes", []),
     }
+
+
+def no_source_reply(query: str, notice: Dict[str, Any]) -> str:
+    """공고 원문을 끝내 읽지 못했을 때: 사내 자료로 넘기지 않고(엉뚱한 '근거 없음'이 됨) 아는 정보와 원문 링크를 준다"""
+    b = notice.get("bid") or {}
+    lines = [f"*{notice.get('rank')}번 공고* — {notice.get('title')}",
+             "이 공고는 원문(첨부)을 자동으로 읽지 못해 질문에 근거를 들어 답할 수 없습니다. 아래 공고 정보와 원문을 확인해 주세요."]
+    info = [("계약 방법", b.get("contract_method")), ("공동수급 방식", b.get("joint_contract")),
+            ("입찰 마감", b.get("close_dt")), ("자격등록 마감", b.get("qualification_reg_dt")), ("문의", b.get("contact"))]
+    lines += [f"- {k}: {v}" for k, v in info if v]
+    if notice.get("url"):
+        lines.append(f"- 공고 원문: {notice['url']}")
+    return "\n".join(lines)
 
 
 def render_followup(query: str, res: Dict[str, Any]) -> str:

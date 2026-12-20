@@ -68,6 +68,9 @@ def main():
                         via = "원문 질의"
                     if res:
                         ans, quotes = res["answer"], res["quotes"]
+                    else:
+                        from agents.doc_qa.followup import no_source_reply
+                        ans, via = no_source_reply(q, target), "원문 없음 안내"
                 gf = gold[gid]["fields"][field]
                 terms = gf.get("key_terms") or []
                 if gf.get("value") in (None, "", []):

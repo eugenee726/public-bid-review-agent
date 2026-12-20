@@ -2,7 +2,7 @@
 """DocQA 후속 질문의 지시어 해소 테스트 (API 호출 없음)"""
 import unittest
 
-from agents.doc_qa.followup import resolve_notice, resolve_target, answer_from_fields, select_relevant
+from agents.doc_qa.followup import resolve_notice, resolve_target, answer_from_fields, expand_pending, select_relevant
 
 N = [{"rank": 1, "title": "A 공고"}, {"rank": 2, "title": "B 공고"}, {"rank": 3, "title": "C 공고"}]
 
@@ -57,6 +57,12 @@ class TestResolve(unittest.TestCase):
         self.assertIn("불가", answer_from_fields("공동수급 돼?", n)["answer"])
         self.assertIsNone(answer_from_fields("제출 서류 양식은 어떻게 돼?", n))   # 세부 → 원문 질의
         self.assertIsNone(answer_from_fields("배점은?", n))                        # 뽑아 둔 값 없음 → 원문 질의
+
+    def test_number_only_reply_continues_pending_question(self):
+        self.assertEqual(expand_pending("2번", "제출 서류 뭐 있어?"), "2번 공고 제출 서류 뭐 있어?")
+        self.assertEqual(expand_pending(" 3 ", "공동수급 돼?"), "3번 공고 공동수급 돼?")
+        self.assertIsNone(expand_pending("2번 공고 배점은?", "제출 서류"))
+        self.assertIsNone(expand_pending("2번", None))
 
     def test_out_of_range_or_no_state(self):
         self.assertIsNone(resolve_notice("5번 공고 자격", N))
