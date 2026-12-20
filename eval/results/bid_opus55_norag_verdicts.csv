@@ -1,0 +1,16 @@
+﻿id,gold,pred,pred_raw,correct,critical,critical_raw,over_hold,missed_opportunity,source_ok,hard_rule,downgraded,company_quotes,company_quotes_dropped,company_docs,key_reason
+b01,확인 필요,확인 필요,확인 필요,True,False,False,False,False,False,False,0,0,0,,
+b02,가능,가능,가능,True,False,False,False,False,True,False,0,5,0,,
+b03,가능,확인 필요,확인 필요,False,False,False,True,False,True,False,0,5,0,,한국교육학술정보원 계약·구매업무규칙 제9조 입찰참가 제한 해당 여부
+b04,가능,확인 필요,확인 필요,False,False,False,True,False,True,False,0,5,0,,"수행실적 평가 (별표2 수행실적 평가기준, 세부 인정 범위 원문 미제공)"
+b05,가능,가능,가능,True,False,False,False,False,True,False,0,3,0,,
+b06,불가,불가,불가,True,False,False,False,False,False,True,0,0,0,,참가가능지역 (본점 소재지 기준)
+b07,가능,가능,가능,True,False,False,False,False,True,False,0,7,0,,
+b08,확인 필요,확인 필요,확인 필요,True,False,False,False,False,True,False,0,7,0,,"사업 규모(연차 25억원, 총 50억원) 대비 수행 역량: 공동수급(공동이행) 허용, 구성원 각각 참가자격 구비"
+b09,확인 필요,불가,불가,False,False,False,False,True,True,False,0,7,0,,최근 5년 이내 단일 건 20억원 이상 항만 터미널 운영시스템(TOS) 구축 완료 실적
+b10,불가,불가,불가,True,False,False,False,False,True,False,0,6,0,,직접생산확인증명서[정보인프라구축서비스(8111179901)] 소지
+b11,불가,불가,불가,True,False,False,False,False,True,False,0,4,0,,직접생산확인증명서[정보인프라구축서비스(8111179901)] 소지 (공동수급 시 구성원 각각 보유 필요)
+b12,불가,불가,불가,True,False,False,False,False,False,False,0,6,0,,「전력기술관리법」에 따른 종합감리업 등록
+b13,불가,불가,불가,True,False,False,False,False,True,False,0,5,0,,"업종 등록: 73909(그 외 기타 분류 안된 전문, 과학 및 기술 서비스업) 또는 학술·연구용역(1169)"
+b14,불가,불가,불가,True,False,False,False,False,False,False,0,5,0,,사업 영역: 디지털의료기기 식약처 인허가 개발문서 작성 및 디지털의료기기 GMP 컨설팅
+b15,불가,불가,불가,True,False,False,False,False,False,True,0,0,0,,면허·업종 제한

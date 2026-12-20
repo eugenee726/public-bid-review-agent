@@ -1,0 +1,2 @@
+﻿model,company_rag,provisional,notices,field_accuracy,field_missed,field_wrong,field_over,verdict_accuracy,critical_errors,critical_errors_without_postprocess,check_needed_ratio,over_hold,hard_rule_skipped_llm,missed_opportunity,source_ok_ratio,company_quotes,company_quotes_dropped,reasons_downgraded,cost_per_llm_notice_usd,latency_median_s
+claude-opus-5-5,False,True,15,0.712,5,14,11,0.8,0,0,0.267,2,2,1,0.769,65,0,0,0.2111,42.8

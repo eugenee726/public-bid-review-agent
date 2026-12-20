@@ -1,0 +1,16 @@
+﻿id,status,cost_usd,latency_s,cache_hit,input_tokens,output_tokens
+b01,no_source,0.0,0.0,False,0,0
+b02,ok,0.19561,58.04,False,1462,4457
+b03,ok,0.28204,42.35,False,1465,5499
+b04,ok,0.279,45.91,False,1446,5658
+b05,ok,0.21647,37.54,False,1468,4817
+b06,hard_rule,0.0,0.0,False,0,0
+b07,ok,0.2238,42.83,False,1468,5359
+b08,ok,0.27318,52.44,False,1466,6722
+b09,ok,0.2975,51.4,False,1466,6672
+b10,ok,0.13116,45.98,False,1468,6034
+b11,ok,0.21936,33.05,False,1466,4186
+b12,ok,0.27057,39.88,False,1437,5236
+b13,ok,0.2186,44.77,False,1412,5726
+b14,ok,0.13736,31.33,False,1431,3968
+b15,hard_rule,0.0,0.0,False,0,0
