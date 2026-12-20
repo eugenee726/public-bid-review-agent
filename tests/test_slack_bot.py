@@ -18,6 +18,13 @@ class TestFormat(unittest.TestCase):
         self.assertIn("<https://g2b.test/1|공고>", out)
         self.assertNotIn("<sub>", out)
 
+    def test_link_text_with_brackets(self):
+        """기사 제목에 '<'·'|'가 있으면 Slack 링크가 깨져 주소가 그대로 보이던 문제 (시연 캡처에서 발견)"""
+        md = "1. [NIA,「AI데이터안심활용센터」개소 < 사회 < 뉴스 | 영남신문](https://www.ynamnews.co.kr/a?idxno=1)"
+        out = to_mrkdwn(md)
+        self.assertIn("<https://www.ynamnews.co.kr/a?idxno=1|NIA,「AI데이터안심활용센터」개소 &lt; 사회 &lt; 뉴스 · 영남신문>", out)
+        self.assertEqual(out.count("<"), 1)
+
     def test_table_to_list_and_evidence_names(self):
         md = ("| 조건 | 판정 |\n|---|---|\n| 면허 | Go |\n\n## 근거(Top-K)\n\n"
               "| rank | score | path | chunk_id | excerpt |\n|---:|---:|---|---:|---|\n"

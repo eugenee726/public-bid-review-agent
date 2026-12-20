@@ -35,6 +35,11 @@ def _evidence_docs(table_lines: List[str]) -> str:
     return f"_근거 문서: {', '.join(names[:4])}_" if names else ""
 
 
+def _link_text(t: str) -> str:
+    """링크 글자 속 < > & | 는 Slack 링크 형식 <주소|글자>를 깨뜨린다 → 이스케이프 (기사 제목 '개소 < 사회 < 뉴스 | 영남신문' 실측)"""
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "·")
+
+
 def to_mrkdwn(md: str) -> str:
     lines, out, i = (md or "").splitlines(), [], 0
     while i < len(lines):
@@ -68,7 +73,7 @@ def to_mrkdwn(md: str) -> str:
         i += 1
     s = "\n".join(out)
     s = re.sub(r"\*\*(.+?)\*\*", r"*\1*", s)
-    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"<\2|\1>", s)
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: f"<{m.group(2)}|{_link_text(m.group(1))}>", s)
     s = re.sub(r"</?(sub|sup|br|b|i)\s*/?>", "", s)
     s = re.sub(r"\n{3,}", "\n\n", s)
     return s.strip()
