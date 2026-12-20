@@ -207,13 +207,13 @@ def rrf_merge(*rankings: Sequence[str], k: int = RRF_K) -> List[str]:
 # 검색 → 게이트 → 답변 생성
 # DocQA RAG: 검색 → 신뢰도 게이트 → 근거 인용 답변 생성
 #
-# 설계 근거는 eval/ 의 측정 결과 (eval/REPORT.md):
-#   - 검색: 500자 청크 + 벡터/문자-BM25 하이브리드(RRF)  … run_retrieval 실험 C
-#   - 게이트: dense top_score 기준 3구간                    … run_gate
-#         top ≥ confident_score(0.54) → answer   (평가셋에서 '답 없는 질문' 통과 0건)
-#         top ≥ min_score(0.45)       → warn     (답변 + '근거 약함' 경고)
-#         그 외                        → refuse   (생성하지 않음)
-#   - 생성: Claude가 컨텍스트만 사용해 문장마다 [n] 인용, 근거 없으면 정해진 문구로 거절 … run_faithfulness
+#   - 검색: 500자 청크 + 벡터/문자-BM25 하이브리드(RRF)
+#   - 게이트: dense top_score 기준 3구간 (기준값은 인덱스 폴더의 gate.json, eval/run_company_qa.py로 보정)
+#         top ≥ confident_score → answer   (경고 없이 답변)
+#         top ≥ min_score       → warn     (답변 + '근거 약함' 경고)
+#         그 외                  → refuse   (생성하지 않음)
+#     유사도 점수로는 '답이 없는 질문'을 거를 수 없어(측정), 거르는 일은 아래 생성 단계의 거절 규칙이 맡는다
+#   - 생성: Claude가 컨텍스트만 사용해 문장마다 [n] 인용, 근거 없으면 정해진 문구로 거절
 # ======================================================================
 import os
 import re

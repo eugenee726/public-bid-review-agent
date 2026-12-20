@@ -4,7 +4,7 @@ MarketTrendAgent: 발주기관·부처·시장·경쟁사 동향 (웹 검색 요
 
 - "조달청 내년 디지털 서비스 발주 늘린다던데 사실이야?", "LG CNS 공공 클라우드 수주 소식" 같은 질문
 - Tavily 웹 검색 상위 결과를 출처·발췌와 함께 보여 준다 (LLM 요약 없음 → 지어낸 내용이 끼어들 여지가 없음)
-- 1차 팀 과제 때 있던 주가·기업 개요 조회는 공공 입찰 검토와 무관해 제거 (docs/legacy_team_project.md)
+- 1차 팀 과제 때 있던 주가·기업 개요 조회는 공공 입찰 검토와 무관해 제거 (docs/proposal.md 부록)
 """
 from __future__ import annotations
 

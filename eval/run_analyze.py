@@ -43,7 +43,8 @@ _SEV = {"가능": 0, "확인 필요": 1, "불가": 2}
 def _n(s) -> str:
     if isinstance(s, list):
         s = " ".join(map(str, s))
-    return re.sub(r"[\s,·ㆍ()\[\]「」『』\"']", "", str(s or "")).lower()
+    # 날짜·번호 구분 기호(. - /)도 무시: 2026-12-07 = 2026.12.07 (검수 값에서 다시 뽑은 핵심어와 표기만 다른 경우)
+    return re.sub(r"[\s,·ㆍ()\[\]「」『』\"'.\-/]", "", str(s or "")).lower()
 
 
 def field_outcome(gold: dict, pred_value) -> str:
