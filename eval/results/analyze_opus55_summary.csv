@@ -1,2 +1,2 @@
 ﻿model,provisional,notices,field_accuracy,field_correct,field_correct_null,field_missed,field_wrong,field_over,verdict_accuracy,critical_errors,critical_errors_without_postprocess,verdict_accuracy_without_postprocess,check_needed_ratio,over_hold,reasons_downgraded,verdict_n,cost_per_notice_usd,latency_median_s
-claude-opus-5-5,True,15,0.944,57,28,3,0,2,0.9,0,0,0.933,0.367,2,0,30,0.0496,14.2
+claude-opus-5-5,False,15,0.933,60,24,4,2,0,0.867,0,0,0.867,0.333,3,0,30,0.0519,14.6

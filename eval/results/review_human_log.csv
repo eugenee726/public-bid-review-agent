@@ -1,0 +1,142 @@
+﻿type,id,item,kind,reason,source,changed_from_draft,review_ai_agrees,note
+입찰,b01,요구 면허·업종·등록,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b01,문의처,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b01,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,1468·정보시스템개발서비스·4.35억 구조이나 HWPX 원문 미열람 + 001 차수 취소공고 확인. HWPX 열람 후 추가 제한 없으면 가능 전환
+입찰,b02,입찰 참가자격 요약,field,불일치(일부 같음),review,True,True,"마감시각(12-07 18:00), 전자입찰 이용자 등록, 법령 근거 포함(세부품명번호 8111159901은 초안 참조)"
+입찰,b02,중소기업·소기업 참여 제한,field,불일치(일부 같음),review,True,True,확인서 사후 확인(5일 이내) 및 특별법인 예외까지 포함
+입찰,b02,실적 요건 (참가자격 또는 평가 기준),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b02,공동수급 허용 여부·조건,field,불일치(일부 같음),review,True,True,중복 결성 금지 및 투찰 후 협정서 제출·변경 불가 조항 포함
+입찰,b02,문의처,field,일치 표본(20%),review,True,True,일치 표본 확인 완료(나라장터 콜센터까지 포함해 검수AI 채택)
+입찰,b02,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,"1468·8111159901·중소기업 충족, 방침 A 적용"
+입찰,b03,입찰 참가자격 요약,field,불일치(일부 같음),draft,False,False,등록·확인서 기한과 제외 기업군 명확(한국교육학술정보원 자체 제한은 검수AI 참조)
+입찰,b03,요구 면허·업종·등록,field,일치 표본(20%),review,True,True,일치 표본 확인 완료(등록 마감시각 포함해 검수AI 채택)
+입찰,b03,중소기업·소기업 참여 제한,field,불일치(일부 같음),review,True,True,확인서 발급·전산조회·사후 확인 예외까지 완비
+입찰,b03,공동수급 허용 여부·조건,field,불일치(일부 같음),review,True,True,국가계약법 시행령 제72조/제72조의2 및 투찰 전 협정서 제출·대표사 승인 포함
+입찰,b03,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,False,"검수AI 보류 사유(조세포탈·자체제한)는 F4(결격 없음) 적용으로 해소, 중소기업확인서 보유"
+입찰,b04,입찰 참가자격 요약,field,불일치(일부 같음),draft,False,False,"검수AI에서 업종코드 1468, 등록기한(2027.1.6.), 제외 기업군 누락"
+입찰,b04,중소기업·소기업 참여 제한,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b04,실적 요건 (참가자격 또는 평가 기준),field,불일치(다름),draft,False,False,서식 3·4 제출 안내는 제출 서류이며 최소 실적 요건·평가기준이 아님(공란 타당)
+입찰,b04,인력 요건 (자격·등급·상주 인원),field,불일치(다름),draft,False,False,서식 9·10 제출 안내는 제출 서류이며 등급·상주 인력 요건이 아님(공란 타당)
+입찰,b04,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,참가자격 충족(방문접수처 오기재·예산 조건은 투찰 전 확인 유의사항)
+입찰,b05,입찰 참가자격 요약,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b05,실적 요건 (참가자격 또는 평가 기준),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b05,인력 요건 (자격·등급·상주 인원),field,불일치(다름),draft,False,False,RFP 요구 인력만 평가 / 타 사업 투입인력 착수 시 투입은 표준 유의사항으로 등급·상주 요건 아님
+입찰,b05,공동수급 허용 여부·조건,field,일치 표본(20%),review,True,True,일치 표본 확인 완료(중복 결성 및 투찰 후 변경 금지 포함해 검수AI 채택)
+입찰,b05,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,False,검수AI 보류 사유(조세포탈 2년 미경과)는 F4 적용으로 해소 → Go 확정
+입찰,b06,입찰 참가자격 요약,field,불일치(일부 같음),draft,False,False,"검수AI에서 업종코드 1468 및 직접생산 품명 2종(8111159901, 8111189901) 누락(소재지 유지기간·조세포탈은 검수AI 참조)"
+입찰,b06,중소기업·소기업 참여 제한,field,불일치(일부 같음),review,True,True,확인서 발급기한·유효기간·공공구매 종합정보망 조회 요건 포함
+입찰,b06,공동수급 허용 여부·조건,field,불일치(일부 같음),review,True,True,"중복 구성 금지, 최다 출자자 대표사, 부도·회생 예외 조항 포함"
+입찰,b06,제출 서류,field,불일치(일부 같음),review,True,True,"협정서 기한, 참여비율 별도 제출, 협상 시 세부 산출내역서까지 포함"
+입찰,b06,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,"인천 본점 요건 미충족(서울 강남구, 공동수급 전원 적용) + 8111189901 미보유"
+입찰,b07,입찰 참가자격 요약,field,불일치(일부 같음),review,True,True,등록 마감시각(12-15 18:00) 및 두 증명서 발급·유효·조회·사후확인 요건 포함
+입찰,b07,중소기업·소기업 참여 제한,field,불일치(일부 같음),review,True,True,"소기업 한정 아님, 적격조합·특별법인 조건부 참여 포함"
+입찰,b07,인력 요건 (자격·등급·상주 인원),field,불일치(다름),draft,False,False,"b05와 동일(표준 유의사항, 구체 자격·등급·상주 인원 미명시)"
+입찰,b07,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,1468·8111159901·중소기업 충족(수요기관·예산 오기재는 투찰 전 확인)
+입찰,b08,입찰 참가자격 요약,field,불일치(일부 같음),direct,True,False,초안(기업규모 허용·제외 범위)과 검수AI(국제입찰 공급자 요건·마감시각·조세포탈 결격) 병합
+입찰,b08,실적 요건 (참가자격 또는 평가 기준),field,불일치(다름),review,True,True,항목 정의에 평가 기준이 포함되므로 문체부 수행실적 정량평가 명시 반영
+입찰,b08,인력 요건 (자격·등급·상주 인원),field,불일치(일부 같음),review,True,True,"정량평가 대상, PM 제안서 명시, RFP 요구 인력 한정, 착수 시 투입 조건 포함(증빙 목록은 초안 참조)"
+입찰,b08,공동수급 허용 여부·조건,field,불일치(일부 같음),review,True,True,중복 결성 금지 및 투찰 전 협정서 제출 조건 포함
+입찰,b08,제출 서류,field,일치 표본(20%),review,True,True,일치 표본 확인 완료(하도급 없음 제출 등 세부 요건 포함해 검수AI 채택)
+입찰,b08,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,"조세포탈은 F4로 해소되나, 총 50억(연 25억)으로 단독 기준(15억) 초과 → 공동이행 파트너·대표사 PM 확정 필요"
+입찰,b09,입찰 참가자격 요약,field,불일치(일부 같음),direct,True,False,초안(최근 5년 내 단일 20억원 이상 TOS 실적)과 검수AI(전자입찰이용자등록·조세포탈 결격·공동수급 대표사 한정 실적 평가) 병합
+입찰,b09,중소기업·소기업 참여 제한,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b09,인력 요건 (자격·등급·상주 인원),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b09,공동수급 허용 여부·조건,field,불일치(일부 같음),review,True,True,"중복 결성 금지, 협정서 마감(전일 18:00), 투찰 후 제출·변경 금지 포함"
+입찰,b09,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),direct,True,False,단일 20억 TOS 실적 미달(최대 18억). 공고상 실적은 대표사 한정 평가이나 필수 제한경쟁 자격 미달로 No-Go 권고
+입찰,b10,입찰 참가자격 요약,field,불일치(일부 같음),review,True,True,"등록기한(12-07 18:00), 증명서 조회·신청 특례, 판로지원법·조세포탈 결격 포함"
+입찰,b10,중소기업·소기업 참여 제한,field,불일치(일부 같음),review,True,True,적격조합·특별법인 조건부 참여 포함
+입찰,b10,인력 요건 (자격·등급·상주 인원),field,불일치(다름),draft,False,False,타 사업 투입인력 착수 시 투입은 표준 조항이며 구체 인력 요건 아님
+입찰,b10,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,필수 직접생산(정보인프라구축 8111179901) 미보유(공동이행 보완 불가) + HW 서버 교체 과업
+입찰,b11,중소기업·소기업 참여 제한,field,불일치(일부 같음),draft,False,False,중견기업 예외(중소기업자간 경쟁입찰 참가용 확인서) 조건 명확(사후확인·적격조합은 검수AI 참조)
+입찰,b11,실적 요건 (참가자격 또는 평가 기준),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b11,공동수급 허용 여부·조건,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b11,제출 서류,field,불일치(일부 같음),review,True,True,"공동책임 확인서의 조건부(공동수급 시) 적용, 가격입찰서·협정서 기한, 적격조합·특별법인 서류까지 정확"
+입찰,b11,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,필수 직접생산(8111179901) 미보유(공동이행 보완 불가)
+입찰,b12,입찰 참가자격 요약,field,불일치(일부 같음),review,True,True,"등록기한(12.14. 18:00), 지방계약법 근거, 조세포탈 결격 포함"
+입찰,b12,공동수급 허용 여부·조건,field,불일치(일부 같음),review,True,True,중복 구성 금지 및 출자비율 제출·대표사 승인 요건 포함
+입찰,b12,제출 서류,field,불일치(일부 같음),review,True,True,"PQ PDF 구성·전화확인, 선순위 PQ 증빙, 전자입찰서 갈음 서약서까지 완비"
+입찰,b12,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,전력기술관리법 종합감리업 미등록 + 전기공사 시공감리(SW 영역 외)
+입찰,b13,입찰 참가자격 요약,field,불일치(일부 같음),review,True,True,"Ebiz4u 사전신청(11.27 10:00), 부도·파산 결격, 입찰등록 마감(12.09 10:00)까지 포함"
+입찰,b13,실적 요건 (참가자격 또는 평가 기준),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+입찰,b13,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,기업 교육 용역(미수행 분야) + 의료기기 인허가 교육 단일 2천만 실적 미보유 + 업종 불일치
+입찰,b14,요구 면허·업종·등록,field,불일치(다름),review,True,True,별도 업종코드는 없으나 원문에 나라장터(G2B) 입찰참가자격 등록 명시
+입찰,b14,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,"식약처 인허가 문서·GMP 컨설팅(미수행 분야, 공동수급 불허)"
+입찰,b15,인력 요건 (자격·등급·상주 인원),field,불일치(다름),draft,False,False,b05·b07과 동일(표준 유의사항)
+입찰,b15,"판정 (데모랩스, 가능=Go/확인 필요=조건부/불가=No-Go)",verdict,판정(항상 사람 확정),draft,False,True,보안관제전문업체(6526) 미등록 + 공동계약·하도급 금지
+지원사업,n01,제외 대상,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n01,지원 규모·자부담,field,일치 표본(20%),direct,True,False,HWPX 미열람으로 양쪽 공란이었으나 첨부 원문 기준 지원 규모 보완
+지원사업,n01,제출 서류,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n01,판정 (ai_startup),verdict,판정(항상 사람 확정),direct,True,False,HWPX 원문상 산업계 대상은 중소기업·스타트업 이하 규모(본공고 중복 가능). 세부 제외조항 최종 확인 권장
+지원사업,n01,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,규모는 충족하나 AI 자체 개발·GPU 직접 활용 목적 및 기존 제조AI 실증 사업 중복 확인 필요
+지원사업,n02,제외 대상,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n02,판정 (ai_startup),verdict,판정(항상 사람 확정),direct,True,False,n01과 동일(HWPX 원문 산업계 중소·스타트업 대상 확인). 세부 제외조항 최종 확인 권장
+지원사업,n02,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,n01과 동일(GPU 직접 활용 목적·기존 사업 중복 여부 확인 필요)
+지원사업,n03,제외 대상,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n03,지원 규모·자부담,field,불일치(일부 같음),direct,True,False,초안(현금 지원 없음·컨설팅·행사 지원)과 검수AI(선정 규모·입주 기간·연차별 임대료·보증금) 병합
+지원사업,n03,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,"ICT 중소기업 충족, 베트남 진출(예정) 여부 미확인"
+지원사업,n03,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,자동차 부품 제조업(ICT 기업 요건 미충족)
+지원사업,n04,지원 규모·자부담,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n04,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,"AI·IT 기업 충족, 베트남 진출(예정) 여부 미확인"
+지원사업,n04,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,제조 수요기업(AI·IT 기업 아님)
+지원사업,n05,제출 서류,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n05,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,ICT 중소기업 요건 충족
+지원사업,n05,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,금속가공 제조업의 과학기술 분야 포함 여부 확인 필요
+지원사업,n06,제출 서류,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n06,문의처,field,불일치(다름),review,True,True,시스템 문의처임을 명시해 정확하게 추출(사업 내용 전용 문의처는 미기재)
+지원사업,n06,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,서울 소재(7개 대상지역 미포함) + 단독 신청 불가
+지원사업,n06,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,경남 포함되나 거점 세부구역 여부 및 SW진흥기관 주관 컨소시엄 구성 확인 필요
+지원사업,n07,제출 서류,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n07,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,컨소시엄 구성·분과 자격·공급기업 POOL 등재 여부 미확인
+지원사업,n07,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,컨소시엄 구성·분과 자격·기존 제조AI 실증과 과제 중복 여부 미확인
+지원사업,n08,접수 마감일 (YYYY-MM-DD),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n08,제외 대상,field,불일치(다름),review,True,True,원문 첨부 별표2(지원사업 제외업종) 존재 명시
+지원사업,n08,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,서울 소재(경기 남부 5개 시 미해당)
+지원사업,n08,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,창원 소재 + 연매출 180억 > 상한 120억
+지원사업,n09,접수 마감일 (YYYY-MM-DD),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n09,지원 규모·자부담,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n09,제출 서류,field,불일치(다름),review,True,True,신청서 서식 및 온·오프라인 병행 제출 방식 명시
+지원사업,n09,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,서울 소재(충북경제자유구역·오송 미해당)
+지원사업,n09,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,창원 소재(충북경제자유구역·오송 미해당)
+지원사업,n10,접수 마감일 (YYYY-MM-DD),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n10,지원 규모·자부담,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n10,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,서울 소재(의령군 관내 미해당)
+지원사업,n10,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,창원 소재(의령군 관내 미해당)
+지원사업,n11,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,False,치과기자재·기계류 전시회로 범용 AI 문서 솔루션과 무관
+지원사업,n11,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,False,자동차 부품 제조기업으로 치과기자재 전시품목과 무관
+지원사업,n12,제출 서류,field,불일치(다름),review,True,True,원문 첨부 신청양식 파일명 명시
+지원사업,n12,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,False,김제시 공장 등록 중소기업 한정(서울 SW 기업)
+지원사업,n12,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,False,"프로필상 창원 소재(김제시 공장 등록 근거 없음, n08~n10 기준과 통일)"
+지원사업,n13,신청 자격 (업력·규모·업종·지역),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n13,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,SW 업종(중소제조업체 미해당) + 서울 소재
+지원사업,n13,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,False,프로필상 창원 소재(구미시 사업장·시설투자 근거 없음)
+지원사업,n14,신청 자격 (업력·규모·업종·지역),field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n14,제출 서류,field,불일치(다름),review,True,True,원문 첨부 붙임2·붙임3 양식 파일명 명시
+지원사업,n14,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,True,영화·드라마 제작업 아님
+지원사업,n14,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,영화·드라마 제작업 아님
+지원사업,n15,신청 자격 (업력·규모·업종·지역),field,일치 표본(20%),direct,True,False,초안의 해당 지역(대구) 오기 수정(원문상 대상 지역은 경산·청도·영덕·의성)
+지원사업,n15,문의처,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+지원사업,n15,판정 (ai_startup),verdict,판정(항상 사람 확정),draft,False,False,원문상 경산·청도·영덕·의성 + K-MEDI 분야 한정(서울·AI문서 솔루션 미해당)
+지원사업,n15,판정 (manufacturing_sme),verdict,판정(항상 사람 확정),draft,False,True,2010년 창업으로 업력 7년 초과 + 창원 소재
+라우팅,cr01,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,cr10,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,cr13,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,bd07,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,bd08,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,mt06,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,cf06,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,co02,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,bb02,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,bm04,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,cr06,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,cr19,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,cr15,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,bd16,담당 에이전트,field,불일치(다름),review,True,True,Day3GovAgent: 단순 조항 조회(cr13)가 아니라 회사 현재 타 정부과제 수행 여부와 공고 중복제한을 대조해 지원 가능 여부를 판정하는 요청
+라우팅,co03,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+라우팅,bb03,담당 에이전트,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+사내자료,cq03,사내 자료로 답할 수 있는가,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+사내자료,cq06,사내 자료로 답할 수 있는가,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+사내자료,cq08,정답 답변,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+사내자료,cq09,사내 자료로 답할 수 있는가,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+사내자료,cq09,정답 답변,field,일치 표본(20%),review,True,True,일치 표본 확인 완료(보완 필요 사항까지 포함해 검수AI 채택)
+사내자료,cq15,사내 자료로 답할 수 있는가,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
+사내자료,cq18,사내 자료로 답할 수 있는가,field,일치 표본(20%),draft,False,True,일치 표본 확인 완료
