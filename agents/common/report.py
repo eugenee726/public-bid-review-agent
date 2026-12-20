@@ -402,8 +402,20 @@ def _clip(t: Any, n: int) -> str:
 
 def _short_title(query: str) -> str:
     """'데이터 플랫폼 구축 입찰 보고 우리 들어갈 수 있는지 봐줘' → '데이터 플랫폼 구축 입찰'"""
-    m = re.split(r"\s(?:보고|봐|찾아|알려|있어|있나|올라온|중에|좀)\b", query or "", maxsplit=1)
+    m = re.split(r"\s(?:보고(?!서)|봐|찾아|알려|정리|다시|있어|있나|올라온|중에|좀|뭐)", query or "", maxsplit=1)
     return (m[0] if m and m[0].strip() else query).strip()[:40]
+
+
+def _run_info(m: Dict[str, Any]) -> str:
+    """작성 정보 한 줄. 시간·비용을 모르면(이전 판정 재사용 등) 빼고 쓴다"""
+    parts = [f"작성 {m['generated']}", f"모델 {', '.join(m['models']) or '-'}"]
+    if m.get("elapsed_s") is not None:
+        parts.append(f"{m['elapsed_s']}초")
+    if m.get("cost_usd"):
+        parts.append(f"약 ${m['cost_usd']:.2f}")
+    if m.get("llm_skipped"):
+        parts.append(f"코드 판정으로 AI 생략 {m['llm_skipped']}건")
+    return " · ".join(parts)
 
 
 def _company(m: Dict[str, Any]) -> str:
@@ -467,15 +479,14 @@ def render_notice_report(query: str, payload: Dict[str, Any], today=None, model:
         L += [f"- {r['title']} · 마감 {r['close_date'] or '-'} · [원문]({r['url']})" for r in m["rest"]]
         L.append("")
     L += ["---", f"<sub>{m['disclaimer']} 이어서 \"1번 공고 제출 서류\", \"거기 공동수급 돼?\"처럼 물어보세요. "
-                 f"작성: {m['generated']} · 모델 {', '.join(m['models']) or '-'} · {m['elapsed_s']}초 · 약 ${(m['cost_usd'] or 0):.2f}"
-                 + (f" · 코드 판정으로 AI 생략 {m['llm_skipped']}건" if m["llm_skipped"] else "") + "</sub>"]
+                 + _run_info(m) + "</sub>"]
     return "\n".join(L)
 
 
 # ---------------------------------------------------------------- 단계별 제공: ① 후보 목록 ② 상세 ③ 보고서
 def _joint_label(v: Any) -> str:
     """나라장터 공동수급 방식 표기 정리: '(없음)공동수급불허' → '불가', '(전자)공동이행' → '공동이행'"""
-    t = re.sub(r"\(전자\)|\(없음\)", "", str(v or "")).strip()
+    t = re.sub(r"\((?:전자|없음|수기)\)", "", str(v or "")).strip()
     if not t:
         return ""
     return "불가" if re.search(r"불허|불가|없음", t) else t
@@ -529,6 +540,7 @@ def render_candidate_list(query: str, payload: Dict[str, Any], slack: bool = Fal
         L.append("")
     L.append("💬 \"2번 자세히\" → 실적·인력·기업 규모 조건까지 보고 Go/No-Go 판정 (약 45초)")
     L.append("    \"1, 2번 보고서 만들어줘\" → 결재용 Word 검토서")
+    L.append("    \"2번 조사해줘\" → 발주기관 소식·이전 사업 웹 조사 (출처 포함)")
     L.append("_✅는 지역·면허·마감만 본 1차 점검입니다. 참여 가능 여부는 '자세히'에서 판정합니다._" if slack else
              "<sub>✅는 지역·면허·마감만 본 1차 점검입니다. 참여 가능 여부는 '자세히'에서 판정합니다.</sub>")
     return "\n".join(L)
@@ -833,8 +845,7 @@ def render_docx(m: Dict[str, Any], path: str | Path) -> str:
         _table(doc, ("제목", "마감", "링크"), [(r["title"], r.get("close_date"), r.get("url")) for r in m["rest"]],
                widths_cm=(11.0, 2.6, 12.4))
     _para(doc)
-    _para(doc, f"작성 {m['generated']} · 모델 {', '.join(m['models']) or '-'} · {m['elapsed_s']}초 · 약 ${(m.get('cost_usd') or 0):.2f}"
-               + (f" · 코드 판정으로 AI 생략 {m['llm_skipped']}건" if m.get("llm_skipped") else ""), size=8, color=_GREY)
+    _para(doc, _run_info(m), size=8, color=_GREY)
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -209,6 +209,14 @@ def before_model_callback(
         if cands and nums and DETAIL_REQUEST.search(query):
             return _respond(_detail(query, cands, nums, state))
 
+        # 4) "2번 조사해줘"가 이쪽으로 잘못 오면 새 검색 대신 공고 배경 조사 (판정 요청이 아닐 때만, D21)
+        if cands and nums and not DETAIL_REQUEST.search(query):
+            from agents.market_trend.research import find_notice, render_research, research_notice
+            notice, _ = find_notice(query, state)
+            if notice:
+                state["notice_last_referenced"] = notice.get("rank")
+                return _respond(render_research(research_notice(notice)))
+
         # 1) 새 검색 → 후보 목록 (AI 판정 없이 1차 자격 점검만, 약 10초·$0)
         payload = _handle(query)
         items = payload.get("items") or []
